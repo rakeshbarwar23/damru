@@ -4,15 +4,17 @@
 
 A native YouTube app for Mac and Windows, written in Rust with [egui](https://github.com/emilk/egui). It is not a browser in a wrapper: the interface is drawn by the app, and the video is played by the player that comes with your system.
 
-**[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.2.0](https://github.com/rakeshbarwar23/damru/releases/latest)**
+**[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.2.0](https://rakeshbarwar23.github.io/damru/#download)**
+
+![Damru playing NASA's Artemis II animation in 4K](docs/screenshot.jpg)
 
 ## Download
 
 | File | For |
 | --- | --- |
-| `Damru-0.2.0.dmg` | Macs with Apple silicon (M1 and later) |
-| `Damru-0.2.0-intel.dmg` | Intel Macs. It holds both kinds, so it opens on Apple silicon too |
-| `Damru-0.2.0-windows.zip` | Windows, 64-bit |
+| [`Damru-0.2.0.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.2.0.dmg) | Macs with Apple silicon (M1 and later) |
+| [`Damru-0.2.0-intel.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.2.0-intel.dmg) | Intel Macs. It holds both kinds, so it opens on Apple silicon too |
+| [`Damru-0.2.0-windows.zip`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.2.0-windows.zip) | Windows, 64-bit |
 
 Damru is built and used on an Apple silicon Mac. The Intel and Windows builds are new and have had little testing. If something breaks there, please [open an issue](https://github.com/rakeshbarwar23/damru/issues).
 
@@ -30,7 +32,7 @@ Damru is built and used on an Apple silicon Mac. The Intel and Windows builds ar
 - Downloads in the quality you choose, or sound only.
 - Keyboard shortcuts, trackpad gestures and a command palette (Cmd+K, or Ctrl+K on Windows).
 
-Playing in 4K is for Macs only and still experimental. On Windows, video plays in up to 1080p.
+Playing in 4K is for Macs only and still new. On Windows, video plays in up to 1080p.
 
 ## Build it
 
