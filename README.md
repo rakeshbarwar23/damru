@@ -2,9 +2,11 @@
 
 # Damru
 
-A native YouTube app for Mac and Windows, written in Rust with [egui](https://github.com/emilk/egui). It is not a browser in a wrapper: the interface is drawn by the app, and the video is played by the player that comes with your system.
+A small desktop app for watching YouTube videos on Mac and Windows, written in Rust with [egui](https://github.com/emilk/egui). It is not a browser in a wrapper: the interface is drawn by the app, and the video is played by the player that comes with your system.
 
-**[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.2.0](https://rakeshbarwar23.github.io/damru/#download)**
+**Independent and unofficial.** Damru is not made, endorsed or supported by YouTube or Google. See the [notice](https://rakeshbarwar23.github.io/damru/notice.html).
+
+**[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.2.0](https://rakeshbarwar23.github.io/damru/)**
 
 ![Damru playing NASA's Artemis II animation in 4K](docs/screenshot.jpg)
 
@@ -29,7 +31,7 @@ Damru is built and used on an Apple silicon Mac. The Intel and Windows builds ar
 - Chapters on the seek bar with previews, subtitles, speed from 0.2 to 4x, loop, sleep timer, ambient mode, and a queue.
 - The video stays in a corner while you browse, or pops out in a window of its own.
 - [SponsorBlock](https://sponsor.ajay.app) skipping. It is asked with part of a scrambled video id, so it isn't told what you watch.
-- Downloads in the quality you choose, or sound only.
+- Saving videos you have permission to keep, such as your own.
 - Keyboard shortcuts, trackpad gestures and a command palette (Cmd+K, or Ctrl+K on Windows).
 
 Playing in 4K is for Macs only and still new. On Windows, video plays in up to 1080p.
