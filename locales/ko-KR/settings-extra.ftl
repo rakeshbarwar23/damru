@@ -1,0 +1,17 @@
+extra-renderer-desc = OpenGL 대신 { $api }(wgpu)를 사용하세요. 메모리가 약 3배 정도 필요하며 OpenGL가 잘못 그리는 경우 유용합니다. { $api }를 시작할 수 없는 경우 OpenGL로 대체됩니다.
+extra-theme-accessible-name = 테마: { $name }
+extra-system-shortcuts = 시스템 전반에 걸친 단축키
+extra-shortcut-failed = 바로가기를 저장할 수 없습니다.
+extra-shortcut-missing = 열쇠가 나오지 않았습니다. 다른 앱에서 해당 바로가기를 사용하고 있을 수 있으므로 다른 앱을 사용해 보세요.
+extra-shortcut-hold = { $keys }도 잡아서 다른 앱에서 입력을 가져오지 않도록 하세요.
+extra-shortcut-occupied = 이미 “{ $command }”에 할당되었습니다.
+extra-shortcut-press = 새로운 단축키를 누르세요.
+extra-shortcut-wait = 열쇠를 기다리는 중
+extra-shortcuts-blocked = 시스템에서 Damru가 바로가기를 설정할 수 없습니다.
+extra-unavailable-here = 여기서는 이용할 수 없습니다
+extra-shortcut-app-conflict = 다른 앱에서 이 앱을 사용 중일 수 있습니다.
+extra-reset = 다시 놓기
+extra-shortcut-clear = 지우기
+extra-shortcuts-on = 시스템 전체 단축키 사용
+extra-shortcuts-focused = 이 창이 앞에 있을 때만
+extra-shortcuts-focused-desc = 다른 앱이 앞에 있으면 그 앱이 이 키를 받습니다. 창 표시/숨기기는 그대로 동작합니다.

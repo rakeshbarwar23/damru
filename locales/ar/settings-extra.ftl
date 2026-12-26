@@ -1,0 +1,17 @@
+extra-renderer-desc = استخدام { $api } (wgpu) بدلاً من OpenGL. يستهلك حوالي ثلاثة أضعاف الذاكرة ويكون مفيداً إذا كان OpenGL يرسم بشكل غير صحيح. يعود تلقائياً إلى OpenGL إذا تعذّر تشغيل { $api }.
+extra-theme-accessible-name = السمة: { $name }
+extra-system-shortcuts = اختصارات على مستوى النظام
+extra-shortcut-failed = تعذّر حفظ هذا الاختصار
+extra-shortcut-missing = لم يصل أي مفتاح. قد يستخدم تطبيق آخر هذا الاختصار، لذا جرّب اختصاراً آخر.
+extra-shortcut-hold = استمر في الضغط على { $keys } أيضاً حتى لا تُؤخذ الكتابة من التطبيقات الأخرى.
+extra-shortcut-occupied = مُعيّن مسبقاً إلى «{ $command }».
+extra-shortcut-press = اضغط على الاختصار الجديد.
+extra-shortcut-wait = بانتظار مفتاح
+extra-shortcuts-blocked = لم يسمح النظام لـ Damru بإعداد الاختصارات.
+extra-unavailable-here = غير متاح هنا
+extra-shortcut-app-conflict = قد يستخدم تطبيق آخر هذا الاختصار
+extra-reset = إعادة ضبط
+extra-shortcut-clear = مسح
+extra-shortcuts-on = استخدام اختصارات على مستوى النظام
+extra-shortcuts-focused = فقط عندما تكون هذه النافذة في المقدمة
+extra-shortcuts-focused-desc = عندما يكون تطبيق آخر في المقدمة، تصل إليه هذه المفاتيح بدلاً من ذلك. يبقى إظهار النافذة أو إخفاؤها يعمل.

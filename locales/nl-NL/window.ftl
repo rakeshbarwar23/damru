@@ -1,0 +1,21 @@
+ui-off = Uit
+ui-mode-light = Licht
+ui-mode-dark = Donker
+ui-system = Systeem
+ui-theme = Thema
+ui-from-file = Uit bestand
+window-minimize = Minimaliseren
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = Instellingen…
+window-mac-window = Venster
+window-mac-close = Sluiten
+window-tray-hide = Damru verbergen
+window-tray-show = Damru tonen
+window-quit = Afsluiten
+window-startup-error-title = Damru kon niet openen
+window-startup-error-log = Details zijn geschreven naar { $path }.
+window-keyboard-volume-up = Volume verhogen
+window-keyboard-volume-down = Volume verlagen
+palette-pages = Pagina’s
+palette-actions = Acties
+palette-title = Opdrachtenpalet

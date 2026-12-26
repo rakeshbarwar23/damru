@@ -1,0 +1,17 @@
+extra-renderer-desc = Usa { $api } (wgpu) no lugar de OpenGL. Usa cerca de três vezes mais memória. Experimente se houver problemas na imagem com OpenGL. Se { $api } não iniciar, o aplicação volta para OpenGL.
+extra-theme-accessible-name = Tema: { $name }
+extra-system-shortcuts = Atalhos globais
+extra-shortcut-failed = Não foi possível guardar o atalho
+extra-shortcut-missing = Nenhuma tecla detectada. Outro aplicação talvez use esse atalho. Tente outro.
+extra-shortcut-hold = Segure também { $keys } para não interferir na digitação em outros aplicações.
+extra-shortcut-occupied = Já atribuído a «{ $command }».
+extra-shortcut-press = Pressione o novo atalho.
+extra-shortcut-wait = A aguardar uma tecla
+extra-shortcuts-blocked = O sistema não permitiu configurar os atalhos do Damru.
+extra-unavailable-here = Não disponível aqui
+extra-shortcut-app-conflict = Outro aplicação pode estar a usar
+extra-reset = Redefinir
+extra-shortcut-clear = Limpar
+extra-shortcuts-on = Usar atalhos em todo o sistema
+extra-shortcuts-focused = Só enquanto esta janela estiver à frente
+extra-shortcuts-focused-desc = Quando outra aplicação estiver à frente, recebe estas teclas. Mostrar ou ocultar a janela continua a funcionar.

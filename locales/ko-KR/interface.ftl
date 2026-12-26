@@ -1,0 +1,10 @@
+ui-try-again = 다시 시도해보세요
+ui-play = 플레이
+ui-pause = 일시정지
+ui-seek = 탐색
+ui-volume = 볼륨
+ui-mute = 음소거
+ui-cancel = 취소
+ui-close = 닫기
+ui-copy-link = 링크 복사
+ui-mini-shortcut = 미니플레이어(Ctrl+M)

@@ -1,0 +1,10 @@
+ui-try-again = Erneut versuchen
+ui-play = Abspielen
+ui-pause = Pause
+ui-seek = Wiedergabeposition
+ui-volume = Lautstärke
+ui-mute = Stummschalten
+ui-cancel = Abbrechen
+ui-close = Schließen
+ui-copy-link = Link kopieren
+ui-mini-shortcut = Miniplayer (Strg+M)

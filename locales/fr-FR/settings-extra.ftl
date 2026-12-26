@@ -1,0 +1,17 @@
+extra-renderer-desc = Utilise { $api } (wgpu) au lieu d’OpenGL. Demande environ trois fois plus de mémoire. Essayez-le en cas de défaut d’affichage avec OpenGL. Si { $api } ne démarre pas, retour à OpenGL.
+extra-theme-accessible-name = Thème : { $name }
+extra-system-shortcuts = Raccourcis système
+extra-shortcut-failed = Impossible d’enregistrer le raccourci
+extra-shortcut-missing = Aucune touche détectée. Une autre application utilise peut-être ce raccourci. Essayez-en un autre.
+extra-shortcut-hold = Maintenez aussi { $keys } pour ne pas perturber la saisie dans les autres applications.
+extra-shortcut-occupied = Déjà attribué à « { $command } ».
+extra-shortcut-press = Appuyez sur le nouveau raccourci.
+extra-shortcut-wait = En attente d’une touche
+extra-shortcuts-blocked = Le système n’a pas autorisé Damru à configurer les raccourcis.
+extra-unavailable-here = Indisponible ici
+extra-shortcut-app-conflict = Peut-être utilisé par une autre application
+extra-reset = Réinitialiser
+extra-shortcut-clear = Effacer
+extra-shortcuts-on = Utiliser les raccourcis système
+extra-shortcuts-focused = Seulement lorsque cette fenêtre est au premier plan
+extra-shortcuts-focused-desc = Lorsqu’une autre application est au premier plan, elle reçoit ces touches. Afficher ou masquer la fenêtre fonctionne toujours.

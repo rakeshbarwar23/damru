@@ -1,0 +1,17 @@
+extra-renderer-desc = שימוש ב-{ $api } (wgpu) במקום ב-OpenGL. הוא צורך בערך פי שלושה זיכרון ומתאים למקרים ש-OpenGL מצייר לא נכון. אם { $api } לא מצליח לעלות, המערכת תחזור ל-OpenGL.
+extra-theme-accessible-name = ערכת נושא: { $name }
+extra-system-shortcuts = קיצורי מקשים גלובליים
+extra-shortcut-failed = לא ניתן לשמור את קיצור המקשים הזה
+extra-shortcut-missing = לא התקבל אף מקש. ייתכן שאפליקציה אחרת משתמשת בקיצור הזה, אז כדאי לנסות קיצור אחר.
+extra-shortcut-hold = יש להחזיק גם את { $keys }, כדי שההקלדה לא תילקח מאפליקציות אחרות.
+extra-shortcut-occupied = כבר משויך ל-“{ $command }”.
+extra-shortcut-press = יש ללחוץ על קיצור המקשים החדש.
+extra-shortcut-wait = ממתין למקש
+extra-shortcuts-blocked = המערכת לא אפשרה ל-Damru להגדיר קיצורי מקשים.
+extra-unavailable-here = לא זמין כאן
+extra-shortcut-app-conflict = ייתכן שאפליקציה אחרת משתמשת בזה
+extra-reset = איפוס
+extra-shortcut-clear = ניקוי
+extra-shortcuts-on = שימוש בקיצורי מקשים גלובליים
+extra-shortcuts-focused = רק כשהחלון הזה בחזית
+extra-shortcuts-focused-desc = כשאפליקציה אחרת בחזית, היא מקבלת את המקשים האלה במקום. הצגה או הסתרה של החלון עדיין עובדת.

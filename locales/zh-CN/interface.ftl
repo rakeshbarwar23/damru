@@ -1,0 +1,10 @@
+ui-try-again = 再试一次
+ui-play = 播放
+ui-pause = 暂停
+ui-seek = 寻求
+ui-volume = 音量
+ui-mute = 静音
+ui-cancel = 取消
+ui-close = 关闭
+ui-copy-link = 复制链接
+ui-mini-shortcut = 迷你播放器 (Ctrl+M)

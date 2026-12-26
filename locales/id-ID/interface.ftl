@@ -1,0 +1,10 @@
+ui-try-again = Coba lagi
+ui-play = Putar
+ui-pause = Jeda
+ui-seek = Geser posisi
+ui-volume = Volume
+ui-mute = Bisukan
+ui-cancel = Batal
+ui-close = Tutup
+ui-copy-link = Salin tautan
+ui-mini-shortcut = Pemutar mini (Ctrl+M)

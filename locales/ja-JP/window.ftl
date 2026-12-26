@@ -1,0 +1,21 @@
+ui-off = オフ
+ui-mode-light = ライト
+ui-mode-dark = ダーク
+ui-system = システム
+ui-theme = テーマ
+ui-from-file = ファイルから
+window-minimize = 最小化
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = 設定…
+window-mac-window = ウィンドウ
+window-mac-close = 閉じる
+window-tray-hide = Damru を非表示
+window-tray-show = Damru を表示
+window-quit = 終了
+window-startup-error-title = Damru を起動できませんでした
+window-startup-error-log = 詳細は { $path } に記録されました。
+window-keyboard-volume-up = 音量を上げる
+window-keyboard-volume-down = 音量を下げる
+palette-pages = ページ
+palette-actions = 操作
+palette-title = コマンドパレット

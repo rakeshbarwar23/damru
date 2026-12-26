@@ -1,0 +1,21 @@
+ui-off = Dezactivat
+ui-mode-light = Deschis
+ui-mode-dark = Închis
+ui-system = Sistem
+ui-theme = Temă
+ui-from-file = Din fișier
+window-minimize = Minimizează
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = Setări…
+window-mac-window = Fereastră
+window-mac-close = Închide
+window-tray-hide = Ascunde Damru
+window-tray-show = Arată Damru
+window-quit = Ieși
+window-startup-error-title = Damru nu a putut porni
+window-startup-error-log = Detaliile au fost salvate în { $path }.
+window-keyboard-volume-up = Mărește volumul
+window-keyboard-volume-down = Redu volumul
+palette-pages = Pagini
+palette-actions = Acțiuni
+palette-title = Paletă de comenzi

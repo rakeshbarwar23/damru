@@ -1,0 +1,10 @@
+ui-try-again = Réessayer
+ui-play = Lire
+ui-pause = Pause
+ui-seek = Position de lecture
+ui-volume = Volume
+ui-mute = Couper le son
+ui-cancel = Annuler
+ui-close = Fermer
+ui-copy-link = Copier le lien
+ui-mini-shortcut = Mini-lecteur (Ctrl+M)

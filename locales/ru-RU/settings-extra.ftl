@@ -1,0 +1,17 @@
+extra-renderer-desc = Использует { $api } (wgpu) вместо OpenGL. Требует примерно втрое больше памяти. Попробуйте, если OpenGL отрисовывает интерфейс с ошибками. При сбое { $api } приложение вернётся к OpenGL.
+extra-theme-accessible-name = Тема: { $name }
+extra-system-shortcuts = Глобальные сочетания клавиш
+extra-shortcut-failed = Не удалось сохранить сочетание клавиш
+extra-shortcut-missing = Нажатие не зарегистрировано. Возможно, сочетание занято другим приложением. Попробуйте другое.
+extra-shortcut-hold = Удерживайте также { $keys }, чтобы не перехватывать ввод в других приложениях.
+extra-shortcut-occupied = Уже назначено действию «{ $command }».
+extra-shortcut-press = Нажмите новое сочетание клавиш.
+extra-shortcut-wait = Ожидание нажатия
+extra-shortcuts-blocked = Система не разрешила Damru зарегистрировать сочетания клавиш.
+extra-unavailable-here = Здесь недоступно
+extra-shortcut-app-conflict = Возможно, занято другим приложением
+extra-reset = Сбросить
+extra-shortcut-clear = Очистить
+extra-shortcuts-on = Использовать глобальные сочетания клавиш
+extra-shortcuts-focused = Только пока это окно на переднем плане
+extra-shortcuts-focused-desc = Когда на переднем плане другое приложение, эти клавиши получает оно. Показать или скрыть окно по-прежнему работает.

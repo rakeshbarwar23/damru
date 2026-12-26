@@ -1,0 +1,21 @@
+ui-off = Kapalı
+ui-mode-light = Işık
+ui-mode-dark = Koyu
+ui-system = Sistem
+ui-theme = Tema
+ui-from-file = Dosyadan
+window-minimize = Küçült
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = Ayarlar…
+window-mac-window = Pencere
+window-mac-close = Kapat
+window-tray-hide = Damru'yi gizle
+window-tray-show = Damru’yi göster
+window-quit = Çık
+window-startup-error-title = Damru açılamadı
+window-startup-error-log = Ayrıntılar { $path } konumuna yazıldı.
+window-keyboard-volume-up = Sesi artır
+window-keyboard-volume-down = Sesi kıs
+palette-pages = Sayfalar
+palette-actions = Eylemler
+palette-title = Komut paleti

@@ -1,0 +1,17 @@
+extra-renderer-desc = Folosește { $api } (wgpu) în loc de OpenGL. Consumă de aproximativ trei ori mai multă memorie și este util dacă OpenGL afișează incorect interfața. Dacă { $api } nu pornește, se revine la OpenGL.
+extra-theme-accessible-name = Temă: { $name }
+extra-system-shortcuts = Comenzi rapide globale
+extra-shortcut-failed = Nu s-a putut salva comanda rapidă
+extra-shortcut-missing = Nu s-a detectat nicio tastă. E posibil ca altă aplicație să folosească deja comanda rapidă. Încearcă alta.
+extra-shortcut-hold = Ține apăsate și tastele { $keys } pentru a nu intercepta ce scrii în alte aplicații.
+extra-shortcut-occupied = Comanda este deja atribuită acțiunii „{ $command }”.
+extra-shortcut-press = Apasă noua combinație de taste.
+extra-shortcut-wait = Se așteaptă apăsarea unei taste
+extra-shortcuts-blocked = Sistemul nu a permis aplicației Damru să configureze comenzile rapide.
+extra-unavailable-here = Indisponibil aici
+extra-shortcut-app-conflict = Este posibil să fie folosită de altă aplicație
+extra-reset = Resetează
+extra-shortcut-clear = Șterge
+extra-shortcuts-on = Folosește comenzi rapide globale
+extra-shortcuts-focused = Doar când fereastra este în prim-plan
+extra-shortcuts-focused-desc = Când altă aplicație este în prim-plan, aceasta primește comenzile. Comanda de afișare sau ascundere a ferestrei funcționează în continuare.

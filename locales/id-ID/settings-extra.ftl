@@ -1,0 +1,17 @@
+extra-renderer-desc = Gunakan { $api } (wgpu) alih-alih OpenGL. Opsi ini memakan memori sekitar tiga kali lipat dan berguna jika tampilan OpenGL bermasalah. Otomatis kembali ke OpenGL jika { $api } tidak dapat dimulai.
+extra-theme-accessible-name = Tema: { $name }
+extra-system-shortcuts = Pintasan seluruh sistem
+extra-shortcut-failed = Pintasan itu gagal disimpan
+extra-shortcut-missing = Tidak ada tombol yang terdeteksi. Pintasan tersebut mungkin digunakan oleh aplikasi lain, silakan coba pintasan yang berbeda.
+extra-shortcut-hold = Tahan juga { $keys } agar pengetikan di aplikasi lain tidak terganggu.
+extra-shortcut-occupied = Sudah digunakan untuk “{ $command }”.
+extra-shortcut-press = Tekan pintasan baru.
+extra-shortcut-wait = Menunggu tombol ditekan
+extra-shortcuts-blocked = Sistem tidak mengizinkan Damru memasang pintasan.
+extra-unavailable-here = Tidak tersedia di sini
+extra-shortcut-app-conflict = Mungkin digunakan oleh aplikasi lain
+extra-reset = Atur ulang
+extra-shortcut-clear = Hapus
+extra-shortcuts-on = Gunakan pintasan seluruh sistem
+extra-shortcuts-focused = Hanya saat jendela ini di depan
+extra-shortcuts-focused-desc = Saat aplikasi lain di depan, aplikasi itu yang menerima tombol ini. Tampilkan atau sembunyikan jendela tetap berfungsi.

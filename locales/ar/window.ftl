@@ -1,0 +1,21 @@
+ui-off = متوقف
+ui-mode-light = فاتح
+ui-mode-dark = داكن
+ui-system = النظام
+ui-theme = السمة
+ui-from-file = من ملف
+window-minimize = تصغير
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = الإعدادات…
+window-mac-window = نافذة
+window-mac-close = إغلاق
+window-tray-hide = إخفاء Damru
+window-tray-show = إظهار Damru
+window-quit = إنهاء
+window-startup-error-title = تعذّر فتح Damru
+window-startup-error-log = كُتبت التفاصيل في { $path }.
+window-keyboard-volume-up = رفع مستوى الصوت
+window-keyboard-volume-down = خفض مستوى الصوت
+palette-pages = الصفحات
+palette-actions = الإجراءات
+palette-title = لوحة الأوامر

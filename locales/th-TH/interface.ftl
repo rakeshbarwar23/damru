@@ -1,0 +1,10 @@
+ui-try-again = ลองอีกครั้ง
+ui-play = เล่น
+ui-pause = หยุดชั่วคราว
+ui-seek = แสวงหา
+ui-volume = ระดับเสียง
+ui-mute = ปิดเสียง
+ui-cancel = ยกเลิก
+ui-close = ปิด
+ui-copy-link = คัดลอกลิงก์
+ui-mini-shortcut = เครื่องเล่นขนาดเล็ก (Ctrl+M)

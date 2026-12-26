@@ -1,0 +1,17 @@
+extra-renderer-desc = OpenGL の代わりに { $api }（wgpu）を使用します。メモリ使用量は約3倍になりますが、OpenGL で表示に問題がある場合に有効です。{ $api } を起動できない場合は OpenGL に戻ります。
+extra-theme-accessible-name = テーマ：{ $name }
+extra-system-shortcuts = グローバルショートカット
+extra-shortcut-failed = ショートカットを保存できませんでした
+extra-shortcut-missing = キーを検出できませんでした。別のアプリが使っている可能性があります。別の組み合わせを試してください。
+extra-shortcut-hold = ほかのアプリでのキー入力を妨げないよう、{ $keys } も押してください。
+extra-shortcut-occupied = すでに「{ $command }」に割り当てられています。
+extra-shortcut-press = 新しいショートカットを押してください。
+extra-shortcut-wait = キー入力待ち
+extra-shortcuts-blocked = OS が Damru のショートカット登録を許可しませんでした。
+extra-unavailable-here = ここでは利用できません
+extra-shortcut-app-conflict = 別のアプリが使用している可能性があります
+extra-reset = リセット
+extra-shortcut-clear = 未設定にする
+extra-shortcuts-on = グローバルショートカットを使う
+extra-shortcuts-focused = このウィンドウがアクティブなときのみ
+extra-shortcuts-focused-desc = 別のアプリがアクティブな場合、キー入力はそのアプリに送られます。ウィンドウの表示・非表示を切り替えるショートカットは引き続き使えます。

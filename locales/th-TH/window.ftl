@@ -1,0 +1,21 @@
+ui-off = ปิด
+ui-mode-light = เบา
+ui-mode-dark = ความมืด
+ui-system = ระบบ
+ui-theme = ธีม
+ui-from-file = จากไฟล์
+window-minimize = ย่อเล็กสุด
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = การตั้งค่า…
+window-mac-window = หน้าต่าง
+window-mac-close = ปิด
+window-tray-hide = ซ่อน Damru
+window-tray-show = แสดง Damru
+window-quit = ลาออก
+window-startup-error-title = Damru เปิดไม่ได้
+window-startup-error-log = รายละเอียดถูกเขียนไปที่ { $path }
+window-keyboard-volume-up = เพิ่มระดับเสียง
+window-keyboard-volume-down = ลดระดับเสียง
+palette-pages = หน้า
+palette-actions = การดำเนินการ
+palette-title = ชุดคำสั่ง

@@ -1,0 +1,10 @@
+ui-try-again = Thử lại
+ui-play = Chơi
+ui-pause = Tạm dừng
+ui-seek = Tìm kiếm
+ui-volume = Tập
+ui-mute = Tắt tiếng
+ui-cancel = Hủy
+ui-close = Đóng
+ui-copy-link = Sao chép liên kết
+ui-mini-shortcut = Trình phát mini (Ctrl+M)

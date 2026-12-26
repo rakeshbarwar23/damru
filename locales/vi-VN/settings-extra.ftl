@@ -1,0 +1,17 @@
+extra-renderer-desc = Sử dụng { $api } (wgpu) thay vì OpenGL. Nó chiếm khoảng ba lần bộ nhớ và rất hữu ích nếu OpenGL vẽ không chính xác. Quay trở lại OpenGL nếu { $api } không thể khởi động.
+extra-theme-accessible-name = Chủ đề: { $name }
+extra-system-shortcuts = Phím tắt toàn hệ thống
+extra-shortcut-failed = Không thể lưu phím tắt đó
+extra-shortcut-missing = Không có chìa khóa nào lọt được vào. Một ứng dụng khác có thể đang sử dụng phím tắt đó, vì vậy hãy thử phím tắt khác.
+extra-shortcut-hold = Giữ cả { $keys } nên thao tác gõ sẽ không bị lấy từ các ứng dụng khác.
+extra-shortcut-occupied = Đã được gán cho “{ $command }”.
+extra-shortcut-press = Nhấn phím tắt mới.
+extra-shortcut-wait = Đang chờ key
+extra-shortcuts-blocked = Hệ thống không cho phép Damru thiết lập phím tắt.
+extra-unavailable-here = Không có ở đây
+extra-shortcut-app-conflict = Một ứng dụng khác có thể đang sử dụng ứng dụng này
+extra-reset = Đặt lại
+extra-shortcut-clear = Xóa
+extra-shortcuts-on = Dùng phím tắt toàn hệ thống
+extra-shortcuts-focused = Chỉ khi cửa sổ này ở phía trước
+extra-shortcuts-focused-desc = Khi ứng dụng khác ở phía trước, ứng dụng đó nhận các phím này. Hiện hoặc ẩn cửa sổ vẫn hoạt động.

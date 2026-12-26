@@ -1,0 +1,10 @@
+ui-try-again = حاول مرة أخرى
+ui-play = تشغيل
+ui-pause = إيقاف مؤقت
+ui-seek = تقديم أو تأخير
+ui-volume = مستوى الصوت
+ui-mute = كتم الصوت
+ui-cancel = إلغاء
+ui-close = إغلاق
+ui-copy-link = نسخ الرابط
+ui-mini-shortcut = المشغّل المصغّر (Ctrl+M)

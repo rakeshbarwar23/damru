@@ -1,0 +1,10 @@
+ui-try-again = לנסות שוב
+ui-play = הפעלה
+ui-pause = השהיה
+ui-seek = דילוג
+ui-volume = עוצמת שמע
+ui-mute = השתקה
+ui-cancel = ביטול
+ui-close = סגירה
+ui-copy-link = העתקת קישור
+ui-mini-shortcut = נגן מוקטן (Ctrl+M)

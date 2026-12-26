@@ -1,0 +1,21 @@
+ui-off = Mati
+ui-mode-light = Terang
+ui-mode-dark = Gelap
+ui-system = Sistem
+ui-theme = Tema
+ui-from-file = Dari file
+window-minimize = Minimalkan
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = Pengaturan…
+window-mac-window = Jendela
+window-mac-close = Tutup
+window-tray-hide = Sembunyikan Damru
+window-tray-show = Tampilkan Damru
+window-quit = Keluar
+window-startup-error-title = Damru tidak dapat dibuka
+window-startup-error-log = Detail ditulis ke { $path }.
+window-keyboard-volume-up = Volume naik
+window-keyboard-volume-down = Volume turun
+palette-pages = Halaman
+palette-actions = Aksi
+palette-title = Command palette

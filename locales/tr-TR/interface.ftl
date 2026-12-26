@@ -1,0 +1,10 @@
+ui-try-again = Tekrar deneyin
+ui-play = Oynat
+ui-pause = Duraklat
+ui-seek = Ara
+ui-volume = Cilt
+ui-mute = Sessize al
+ui-cancel = İptal
+ui-close = Kapat
+ui-copy-link = Bağlantıyı kopyala
+ui-mini-shortcut = Mini oynatıcı (Ctrl+M)

@@ -1,0 +1,10 @@
+ui-try-again = Încearcă din nou
+ui-play = Redă
+ui-pause = Pauză
+ui-seek = Schimbă poziția de redare
+ui-volume = Volum
+ui-mute = Dezactivează sunetul
+ui-cancel = Anulează
+ui-close = Închide
+ui-copy-link = Copiază linkul
+ui-mini-shortcut = Miniplayer (Ctrl+M)

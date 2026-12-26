@@ -1,0 +1,17 @@
+extra-renderer-desc = 使用 { $api } (wgpu) 而不是 OpenGL。它大约需要三倍的内存，并且在 OpenGL 绘制不正确时很有用。如果 { $api } 无法启动，则回退到 OpenGL。
+extra-theme-accessible-name = 主题：{ $name }
+extra-system-shortcuts = 系统范围的快捷方式
+extra-shortcut-failed = 无法保存该快捷方式
+extra-shortcut-missing = 没有钥匙通过。另一个应用程序可能正在使用该快捷方式，因此请尝试其他应用程序。
+extra-shortcut-hold = 也按住 { $keys }，这样就不会从其他应用程序中获取输入内容。
+extra-shortcut-occupied = 已分配给“{ $command }”。
+extra-shortcut-press = 按新快捷键。
+extra-shortcut-wait = 等待钥匙
+extra-shortcuts-blocked = 系统不允许Damru设置快捷方式。
+extra-unavailable-here = 此处不可用
+extra-shortcut-app-conflict = 另一个应用程序可能正在使用此
+extra-reset = 重置
+extra-shortcut-clear = 清除
+extra-shortcuts-on = 使用系统范围快捷键
+extra-shortcuts-focused = 仅当此窗口在最前时
+extra-shortcuts-focused-desc = 其他应用在最前时，这些按键会交给那个应用。显示或隐藏窗口仍然有效。

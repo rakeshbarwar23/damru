@@ -1,0 +1,10 @@
+ui-try-again = 再試行
+ui-play = 再生
+ui-pause = 一時停止
+ui-seek = 再生位置
+ui-volume = 音量
+ui-mute = ミュート
+ui-cancel = キャンセル
+ui-close = 閉じる
+ui-copy-link = リンクをコピー
+ui-mini-shortcut = ミニプレーヤー（Ctrl+M）

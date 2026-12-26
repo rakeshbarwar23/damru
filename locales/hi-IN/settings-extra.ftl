@@ -1,0 +1,17 @@
+extra-renderer-desc = OpenGL के बजाय { $api } (wgpu) का उपयोग करें। यह लगभग तीन गुना मेमोरी लेता है और यदि OpenGL गलत तरीके से खींचता है तो यह उपयोगी है। यदि { $api } प्रारंभ नहीं हो पाता है तो वापस OpenGL पर आ जाता है।
+extra-theme-accessible-name = थीम: { $name }
+extra-system-shortcuts = सिस्टम-व्यापी शॉर्टकट
+extra-shortcut-failed = उस शॉर्टकट को सहेजा नहीं जा सका
+extra-shortcut-missing = कोई चाबी नहीं आई। हो सकता है कि कोई अन्य ऐप उस शॉर्टकट का उपयोग कर रहा हो, इसलिए कोई दूसरा शॉर्टकट आज़माएं।
+extra-shortcut-hold = { $keys } को भी दबाए रखें, ताकि टाइपिंग अन्य ऐप्स से न ली जाए।
+extra-shortcut-occupied = पहले से ही “{ $command }” को सौंपा गया है।
+extra-shortcut-press = नया शॉर्टकट दबाएं।
+extra-shortcut-wait = कुंजी की प्रतीक्षा में
+extra-shortcuts-blocked = सिस्टम Damru को शॉर्टकट सेट करने नहीं देगा।
+extra-unavailable-here = यहां उपलब्ध नहीं है
+extra-shortcut-app-conflict = हो सकता है कि कोई अन्य ऐप इसका उपयोग कर रहा हो
+extra-reset = रीसेट करें
+extra-shortcut-clear = साफ़ करें
+extra-shortcuts-on = सिस्टम-व्यापी शॉर्टकट इस्तेमाल करें
+extra-shortcuts-focused = केवल जब यह विंडो सामने हो
+extra-shortcuts-focused-desc = जब कोई और ऐप सामने हो, तो ये कुंजियाँ उसे मिलती हैं। विंडो दिखाना या छिपाना फिर भी काम करता है।

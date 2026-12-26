@@ -1,0 +1,17 @@
+extra-renderer-desc = Gebruikt { $api } (wgpu) in plaats van OpenGL. Kost ongeveer drie keer zoveel geheugen. Probeer dit bij weergaveproblemen met OpenGL. Als { $api } niet start, schakelt de app terug.
+extra-theme-accessible-name = Thema: { $name }
+extra-system-shortcuts = Globale sneltoetsen
+extra-shortcut-failed = Sneltoets kon niet worden opgeslagen
+extra-shortcut-missing = Geen toets gedetecteerd. Een andere app gebruikt deze sneltoets mogelijk al. Probeer een andere.
+extra-shortcut-hold = Houd ook { $keys } ingedrukt om typen in andere apps niet te onderscheppen.
+extra-shortcut-occupied = Al toegewezen aan ‘{ $command }’.
+extra-shortcut-press = Druk op de nieuwe sneltoets.
+extra-shortcut-wait = Wachten op een toets
+extra-shortcuts-blocked = Het systeem liet Damru geen sneltoetsen instellen.
+extra-unavailable-here = Hier niet beschikbaar
+extra-shortcut-app-conflict = Mogelijk in gebruik door een andere app
+extra-reset = Herstellen
+extra-shortcut-clear = Wissen
+extra-shortcuts-on = Systeembrede sneltoetsen gebruiken
+extra-shortcuts-focused = Alleen als dit venster vooraan staat
+extra-shortcuts-focused-desc = Als een andere app vooraan staat, krijgt die deze toetsen. Venster tonen of verbergen blijft werken.

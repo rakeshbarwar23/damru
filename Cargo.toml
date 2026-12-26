@@ -1,0 +1,130 @@
+[package]
+name = "damru"
+version = "0.2.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+description = "Native YouTube app for Mac and Windows"
+
+[dependencies]
+anyhow = "1.0.104"
+base64 = "0.22.1"
+crossbeam-channel = "0.5.17"
+directories = "6.0.0"
+eframe = { version = "0.37", default-features = false, features = ["glow", "wgpu_no_default_features", "default_fonts", "system_fonts", "links", "clipboard", "accesskit", "persistence", "wayland", "x11"] }
+egui = { version = "0.37.0", features = ["monochrome_emoji_fonts"] }
+egui_extras = { version = "0.37.0", default-features = false, features = ["image"] }
+env_logger = { version = "0.11.11", default-features = false, features = ["humantime"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+log = "0.4.34"
+memmap2 = "0.9.11"
+raw-window-handle = "0.6"
+reqwest = { version = "0.12", default-features = false, features = ["default-tls", "gzip", "json", "socks"] }
+serde = { version = "1.0.229", features = ["derive"] }
+skrifa = "0.44.0"
+serde_json = "1.0.151"
+souvlaki = "0.8.3"
+tao = "0.37.1"
+tokio = { version = "1.53.2", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
+wry = "0.57.0"
+rfd = "0.17.2"
+url = "2.5.8"
+# SponsorBlock is asked by the start of a video id's hash (extras.rs).
+sha2 = "0.10"
+# What a signed-in request to YouTube is proved with (account.rs), and the sign-in window's
+# own store, named by the hash of its folder (login.rs).
+sha1 = "0.10.7"
+# The opt-in renderer: Vulkan, Metal on macOS (renderer.rs).
+wgpu = { version = "30.0.1", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "metal"] }
+unicode-normalization = "0.1.26"
+unicode-bidi = "0.3"
+# Cutting the tray menu's video line between letters a reader sees as one (tray.rs).
+unicode-segmentation = "1.13.3"
+# System-wide media shortcuts (hotkeys.rs).
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+global-hotkey = "0.9"
+# The interface in the listener's language, from locales/, built in (i18n.rs).
+fluent-templates = "0.15.1"
+# The system's languages, for the default one.
+sys-locale = "0.3.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The Secret Service (GNOME Keyring, KWallet) for the sign-ins.
+keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"] }
+# OpenSSL (for native-tls) built in rather than the system's libssl.so.3, which some
+# distros don't have (#496). Nix builds set OPENSSL_NO_VENDOR to link its own.
+openssl = { version = "0.10", features = ["vendored"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The login Keychain for the sign-ins.
+keyring = { version = "3.6.3", features = ["apple-native"] }
+# The traffic lights on the app's own top row (ui/titlebar.rs), the Dock icon (dock_icon.rs),
+# and the menu bar and the Dock's reopen (macos.rs).
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "objc2-quartz-core", "NSApplication", "NSBitmapImageRep", "NSButton", "NSColor", "NSControl", "NSEvent", "NSGraphics", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSTrackingArea", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSAppleEventDescriptor", "NSAppleEventManager", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSObjCRuntime", "NSProcessInfo", "NSString", "NSURL", "NSUserDefaults"] }
+# Apple's own player, which plays the video (player/avplayer.rs).
+objc2-av-foundation = { version = "0.3", features = ["objc2-core-media"] }
+objc2-core-media = "0.3"
+dispatch2 = "0.3"
+objc2-quartz-core = "0.3"
+# The menu bar's icon.
+tray-icon = "0.26.1"
+
+[target.'cfg(windows)'.dependencies]
+# The Credential Manager for the sign-ins.
+keyring = { version = "3.6.3", features = ["windows-native"] }
+# Windows' own player, which plays the video (player/winplayer.rs), and keyboard layouts.
+windows = { version = "0.62.2", features = ["Foundation", "Foundation_Collections", "Media_Core", "Media_MediaProperties", "Media_Playback", "Media_Streaming_Adaptive", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Storage_Streams", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Dxgi", "Win32_System_Power", "Win32_System_Threading", "Win32_System_WinRT_Direct3D11", "Win32_System_Time", "Win32_System_WinRT", "Win32_UI_Input_KeyboardAndMouse", "Web_Http", "Web_Http_Headers"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+# Unwind, not abort: a panic while handling one request (in a library or a parser)
+# must fail that request, not close the app.
+panic = "unwind"
+
+# Keep debug builds usable: optimize dependencies (decoders, egui) even in dev.
+[profile.dev.package."*"]
+opt-level = 2
+
+[dev-dependencies]
+egui_system_font_provider = "0.37.0"
+# Paused time: long waits pass at once in tests.
+tokio = { version = "1.53.2", features = ["test-util"] }
+
+# egui's text layout with one change for right-to-left text (#141): see the ytm-rs notes
+# in vendor/epaint/src/text/text_layout.rs. Emoji (😀, ❤️, 1️⃣) are drawn by a color emoji
+# font wherever it is in the fallback order, and plain symbols (♥ ▶ ✔) keep their text
+# font; a font that maps a char it has no outline or bitmap for is skipped: see the
+# ytm-rs notes in vendor/epaint/src/text/family.rs and font_face.rs. Its font atlas is at
+# most 4096 px wide: see the ytm-rs note in vendor/epaint/src/text/glyph_atlas.rs.
+# souvlaki with its Linux media controls sending changes as they happen, not one a
+# second (#144), and advancing MPRIS Position while playing (#735): see the ytm-rs notes
+# in vendor/souvlaki/src/platform/mpris/dbus/controls.rs and interfaces.rs.
+# They also show and set shuffle and repeat (MPRIS Shuffle and LoopStatus): see the ytm-rs
+# notes in vendor/souvlaki/src/lib.rs and vendor/souvlaki/src/platform/mpris/dbus/interfaces.rs.
+# On Windows, detaching removes the seek handler too, so turning the media controls off
+# and on doesn't stack them (#884), and a song without a cover doesn't keep the last one's:
+# see the ytm-rs notes in vendor/souvlaki/src/platform/windows/mod.rs.
+# winit with X11 windows taking a scale that changes after they open (#208) and Windows
+# throttling move repaints (~30 fps) and skipping duplicate resize paints in the size/move
+# loop so dragging and resizing run at the monitor's refresh rate without freezing video:
+# see the ytm-rs notes in vendor/winit/src/platform_impl/linux/x11/window.rs and
+# vendor/winit/src/platform_impl/windows/event_loop.rs.
+# The X11 backend also requests saved window positions explicitly on KWin so the
+# full window's size doesn't constrain where the mini player can go.
+# It also hears the X11 settings that come after it connects, and takes the cursor size
+# from them (#326): see the ytm-rs notes in vendor/winit/src/platform_impl/linux/x11/xdisplay.rs.
+[patch.crates-io]
+epaint = { path = "vendor/epaint" }
+souvlaki = { path = "vendor/souvlaki" }
+winit = { path = "vendor/winit" }

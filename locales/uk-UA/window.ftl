@@ -1,0 +1,21 @@
+ui-off = Вимк.
+ui-mode-light = Світлий
+ui-mode-dark = Темний
+ui-system = Із системи
+ui-theme = Тема
+ui-from-file = Із файлу
+window-minimize = Згорнути
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = Налаштування…
+window-mac-window = Вікно
+window-mac-close = Закрити
+window-tray-hide = Приховати Damru
+window-tray-show = Показати Damru
+window-quit = Вийти
+window-startup-error-title = Не вдалося відкрити Damru
+window-startup-error-log = Подробиці записано в { $path }.
+window-keyboard-volume-up = Збільшити гучність
+window-keyboard-volume-down = Зменшити гучність
+palette-pages = Сторінки
+palette-actions = Дії
+palette-title = Палітра команд

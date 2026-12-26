@@ -1,0 +1,21 @@
+ui-off = 關閉
+ui-mode-light = 淺色
+ui-mode-dark = 深色
+ui-system = 跟隨系統
+ui-theme = 主題
+ui-from-file = 從檔案
+window-minimize = 最小化
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = 設定…
+window-mac-window = 視窗
+window-mac-close = 關閉
+window-tray-hide = 隱藏 Damru
+window-tray-show = 顯示 Damru
+window-quit = 結束
+window-startup-error-title = Damru 打不開
+window-startup-error-log = 詳細資料寫在 { $path }。
+window-keyboard-volume-up = 調高音量
+window-keyboard-volume-down = 調低音量
+palette-pages = 頁面
+palette-actions = 動作
+palette-title = 指令面板

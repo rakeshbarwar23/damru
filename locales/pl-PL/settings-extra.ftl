@@ -1,0 +1,17 @@
+extra-renderer-desc = Używa { $api } (wgpu) zamiast OpenGL. Zużywa około trzy razy więcej pamięci. Wypróbuj przy błędach obrazu w OpenGL. Jeśli { $api } nie ruszy, aplikacja wróci do OpenGL.
+extra-theme-accessible-name = Motyw: { $name }
+extra-system-shortcuts = Globalne skróty klawiszowe
+extra-shortcut-failed = Nie udało się zapisać skrótu
+extra-shortcut-missing = Nie wykryto klawisza. Inna aplikacja może używać tego skrótu. Wypróbuj inny.
+extra-shortcut-hold = Przytrzymaj także { $keys }, aby nie przechwytywać tekstu z innych aplikacji.
+extra-shortcut-occupied = Skrót jest już przypisany do „{ $command }”.
+extra-shortcut-press = Naciśnij nowy skrót.
+extra-shortcut-wait = Oczekiwanie na klawisz
+extra-shortcuts-blocked = System nie pozwolił Damru skonfigurować skrótów.
+extra-unavailable-here = Tutaj niedostępne
+extra-shortcut-app-conflict = Inna aplikacja może używać tego skrótu
+extra-reset = Przywróć
+extra-shortcut-clear = Wyczyść
+extra-shortcuts-on = Używaj skrótów w całym systemie
+extra-shortcuts-focused = Tylko gdy to okno jest na wierzchu
+extra-shortcuts-focused-desc = Gdy inna aplikacja jest na wierzchu, to ona dostaje te klawisze. Pokazywanie i ukrywanie okna nadal działa.

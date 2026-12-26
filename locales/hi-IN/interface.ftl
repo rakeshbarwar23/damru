@@ -1,0 +1,10 @@
+ui-try-again = पुनः प्रयास करें
+ui-play = खेलें
+ui-pause = विराम
+ui-seek = खोजें
+ui-volume = वॉल्यूम
+ui-mute = म्यूट
+ui-cancel = रद्द करें
+ui-close = बंद करें
+ui-copy-link = लिंक कॉपी करें
+ui-mini-shortcut = मिनी प्लेयर (Ctrl+M)

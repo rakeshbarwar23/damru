@@ -1,0 +1,17 @@
+extra-renderer-desc = OpenGL yerine { $api } (wgpu) kullanın. Belleğin yaklaşık üç katını alır ve OpenGL'nin yanlış çizim yapması durumunda kullanışlıdır. { $api } başlatılamazsa OpenGL'ye geri döner.
+extra-theme-accessible-name = Tema: { $name }
+extra-system-shortcuts = Sistem genelinde kısayollar
+extra-shortcut-failed = Bu kısayol kaydedilemedi
+extra-shortcut-missing = Hiçbir anahtar gelmedi. Başka bir uygulama bu kısayolu kullanıyor olabilir; bu nedenle farklı bir uygulama deneyin.
+extra-shortcut-hold = { $keys }'yi de basılı tutun, böylece yazma diğer uygulamalardan alınmaz.
+extra-shortcut-occupied = Zaten “{ $command }”ye atanmış.
+extra-shortcut-press = Yeni kısayola basın.
+extra-shortcut-wait = Bir anahtar bekleniyor
+extra-shortcuts-blocked = Sistem Damru'nin kısayol oluşturmasına izin vermiyor.
+extra-unavailable-here = Burada mevcut değil
+extra-shortcut-app-conflict = Başka bir uygulama bunu kullanıyor olabilir
+extra-reset = Sıfırla
+extra-shortcut-clear = Temizle
+extra-shortcuts-on = Sistem genelinde kısayolları kullan
+extra-shortcuts-focused = Yalnızca bu pencere öndeyken
+extra-shortcuts-focused-desc = Başka bir uygulama öndeyken bu tuşları o alır. Pencereyi göster veya gizle yine çalışır.

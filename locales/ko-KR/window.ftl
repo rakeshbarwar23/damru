@@ -1,0 +1,21 @@
+ui-off = 끄기
+ui-mode-light = 빛
+ui-mode-dark = 어두움
+ui-system = 시스템
+ui-theme = 테마
+ui-from-file = 파일에서
+window-minimize = 최소화
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = 설정…
+window-mac-window = 윈도우
+window-mac-close = 닫기
+window-tray-hide = Damru 숨기기
+window-tray-show = Damru 표시
+window-quit = 종료
+window-startup-error-title = Damru을 열지 못했습니다
+window-startup-error-log = 자세한 내용은 { $path }에 기록되었습니다.
+window-keyboard-volume-up = 볼륨 업
+window-keyboard-volume-down = 볼륨 낮추기
+palette-pages = 페이지
+palette-actions = 액션
+palette-title = 명령 팔레트

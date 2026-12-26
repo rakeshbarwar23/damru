@@ -1,0 +1,21 @@
+ui-off = Tắt
+ui-mode-light = Ánh sáng
+ui-mode-dark = Tối
+ui-system = Hệ thống
+ui-theme = Chủ đề
+ui-from-file = Từ tập tin
+window-minimize = Giảm thiểu
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = Cài đặt…
+window-mac-window = Cửa sổ
+window-mac-close = Đóng
+window-tray-hide = Ẩn Damru
+window-tray-show = Hiện Damru
+window-quit = Thoát
+window-startup-error-title = Damru không mở được
+window-startup-error-log = Chi tiết đã được ghi vào { $path }.
+window-keyboard-volume-up = Tăng âm lượng
+window-keyboard-volume-down = Giảm âm lượng
+palette-pages = Trang
+palette-actions = Hành động
+palette-title = Bảng lệnh
