@@ -348,6 +348,10 @@ pub fn outline(glyph: char) -> Option<&'static str> {
         icon::SPEAKS => "M5 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16.5 5a5 5 0 0 1 0 6M19.5 3a9 9 0 0 1 0 10",
         icon::REFRESH => "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5",
         icon::LETTERS => "M21 14h-5M16 16v-3.5a2.5 2.5 0 0 1 5 0V16M4.5 13h6M3 16l4.5-9 4.5 9",
+        icon::SHORTS => "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM10.5 9v6l4-3z",
+        icon::MIX => "M4 5v14M9 7v10M14 7.5v9l7-4.5z",
+        icon::CHARTS => "M4 20v-7M10 20V9M16 20v-5M21 4l-6 6-3-3-6 6",
+        icon::COMMENT => "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
         _ => return None,
     })
 }

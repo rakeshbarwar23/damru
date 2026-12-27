@@ -18,9 +18,25 @@ pub struct Video {
     /// Views and age as YouTube puts them, "2M views · 3 weeks ago", where it was listed.
     #[serde(default)]
     pub info: String,
+    /// One of the upright, short ones, which have a view of their own (`ui/shorts.rs`).
+    #[serde(default)]
+    pub short: bool,
+    /// Not a video but a mix YouTube makes, by its id: this is the first in it.
+    #[serde(default)]
+    pub mix: Option<String>,
 }
 
 impl Video {
+    /// The mix that starts from it: more like it, one after another.
+    pub fn as_mix(&self) -> Self {
+        Self { mix: Some(self.mix.clone().unwrap_or_else(|| format!("RD{}", self.id))), short: false, ..self.clone() }
+    }
+
+    /// Whether it's the same in a list, where a video and the mix from it can both be.
+    pub fn same(&self, other: &Self) -> bool {
+        self.id == other.id && self.mix == other.mix
+    }
+
     /// The thumbnail for the background's colours.
     pub fn art_url(&self) -> Option<String> {
         pick(&self.thumbs, 320).map(str::to_owned)

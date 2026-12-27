@@ -54,7 +54,12 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
             Page::Playlists => yours::playlists(app, ui),
             Page::Playlist(id) => yours::playlist(app, ui, *id),
             Page::Search(q) => videos::search(app, ui, q),
-            Page::Channel(key) => videos::channel(app, ui, key),
+            Page::Channel(key) => videos::channel(app, ui, key, false),
+            Page::ChannelShorts(key) => videos::channel(app, ui, key, true),
+            Page::Topic(..) => yours::home(app, ui),
+            Page::Charts { hyped } => super::mix::charts(app, ui, *hyped),
+            Page::Chart { id, name } => super::mix::chart(app, ui, id, name),
+            Page::Shorts => super::shorts::page(app, ui),
             Page::Shelf(_) => super::account::watch_later(app, ui),
             Page::Online(id) => super::account::online(app, ui, id),
             Page::Downloads => super::downloads::page(app, ui),
@@ -658,6 +663,14 @@ fn settings_playback(app: &mut App, ui: &mut Ui) {
             toggle(ui, &mut app.get_ready, tr!("settings-ready"));
         });
         divider(ui);
+        setting_row(ui, tr!("settings-shorts"), Some(tr!("settings-shorts-desc")), |ui| {
+            toggle(ui, &mut app.shorts.show, tr!("settings-shorts"));
+        });
+        divider(ui);
+        setting_row(ui, tr!("settings-shorts-auto"), Some(tr!("settings-shorts-auto-desc")), |ui| {
+            toggle(ui, &mut app.shorts.auto, tr!("settings-shorts-auto"));
+        });
+        divider(ui);
         setting_row(ui, tr!("stable-volume"), Some(tr!("stable-volume-desc")), |ui| {
             if toggle(ui, &mut app.even, tr!("stable-volume")).changed() {
                 app.player.set_even(app.even);
@@ -1086,7 +1099,6 @@ fn settings_shortcuts(ui: &mut Ui) {
     settings_section(ui, tr!("gestures"), None, None, |ui| {
         for (i, (what, how)) in [
             (tr!("gesture-look"), tr!("gesture-look-how")),
-            (tr!("settings-volume-up-down"), tr!("gesture-volume-how")),
             (tr!("settings-back-forward"), tr!("gesture-back-how")),
             (tr!("settings-shortcut-full-screen"), tr!("gesture-full-how")),
             (tr!("gesture-twice"), tr!("gesture-twice-how")),
@@ -1112,6 +1124,7 @@ fn settings_shortcuts(ui: &mut Ui) {
             (tr!("shortcut-play"), &["K"]),
             (tr!("shortcut-ten"), &["J / L"]),
             (tr!("shortcut-volume-watching"), &["↑ / ↓"]),
+            (tr!("shortcut-shorts"), &["↑ / ↓"]),
             (tr!("captions"), &["C"]),
             (tr!("speed"), &["<  >"]),
             (tr!("speed-fine"), &["−  +"]),

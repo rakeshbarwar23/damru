@@ -29,6 +29,10 @@ use super::Place;
 
 pub const BLIND: bool = false;
 
+/// How many players may wait beside the one that plays: the interface draws only one's
+/// pictures.
+pub const SPARE: usize = 0;
+
 /// Redraws the window when there's a new picture.
 static CTX: OnceLock<egui::Context> = OnceLock::new();
 
@@ -396,6 +400,12 @@ impl Engine {
         if self.ready() {
             let _ = self.player.Play();
         }
+    }
+
+    pub fn brief(&self, _on: bool) {}
+
+    pub fn hurry(&self) -> bool {
+        false
     }
 
     pub fn pause(&self) {

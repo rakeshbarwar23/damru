@@ -20,6 +20,7 @@ mod glow;
 mod hotkeys;
 mod integrations;
 mod mini;
+mod mix;
 mod next;
 mod pace;
 mod pages;
@@ -29,6 +30,7 @@ mod pointer_hide;
 mod seek_wheel;
 mod settings_file;
 mod shell;
+mod shorts;
 mod titlebar;
 mod vector;
 mod videos;
@@ -76,6 +78,15 @@ pub enum Page {
     Search(String),
     /// A channel, by its id or "@handle".
     Channel(String),
+    /// Its Shorts.
+    ChannelShorts(String),
+    /// Shorts one after another, as YouTube picks them.
+    Shorts,
+    /// Home narrowed to a topic, by its name and what asks for it.
+    Topic(String, String),
+    /// YouTube's charts: the music's, or the videos most hyped.
+    Charts { hyped: bool },
+    Chart { id: String, name: String },
     /// One of the account's lists on YouTube, which Home shows.
     Shelf(crate::account::Shelf),
     /// One of its playlists there, by its id.
@@ -199,6 +210,11 @@ pub struct App {
     along: next::Along,
     /// To play after it, before what YouTube relates; and what played before it.
     queue: Vec<Video>,
+    /// The mix that plays, which goes on after the queue.
+    mix: Option<mix::Mix>,
+    /// Home's topic, and whether all there are show.
+    topic: Option<(String, String)>,
+    topics_open: bool,
     before: Vec<Video>,
     /// The next related video comes by itself.
     autoplay: bool,
@@ -226,6 +242,8 @@ pub struct App {
     /// The sidebar or the wide picture is on its way somewhere.
     sliding: bool,
     drawer: drawer::Drawer,
+    /// The upright, short videos: the ones gone through, and which is up.
+    shorts: shorts::Shorts,
     gestures: gestures::Gestures,
     /// Videos pointed at are got ready to play; the one pointed at, since when, and the last
     /// that was.
@@ -243,8 +261,6 @@ pub struct App {
     flashed: Option<(controls::Flash, f64)>,
     /// The mouse wheel over a seek bar: where it's seeking to until it rests.
     seek_wheel: seek_wheel::SeekWheel,
-    /// The mouse wheel over the video or a thumbnail, which sets the volume.
-    volume_wheel: volume_wheel::VolumeWheel,
     /// The time left in place of the video's length beside a running time (click the time).
     time_left: bool,
 
@@ -478,6 +494,9 @@ impl App {
             seek_drag: None,
             along: Default::default(),
             queue: get("queue").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
+            mix: None,
+            topic: None,
+            topics_open: false,
             before: Vec::new(),
             autoplay: on("autoplay"),
             captions: on("captions"),
@@ -495,6 +514,7 @@ impl App {
             over_t: 0.0,
             sliding: false,
             drawer: Default::default(),
+            shorts: shorts::Shorts::new(on_unless_off("shorts"), on("shorts_auto")),
             gestures: Default::default(),
             get_ready: on_unless_off("get_ready"),
             pointed: None,
@@ -505,7 +525,6 @@ impl App {
             corner_at: [on("corner_left"), on("corner_top")],
             flashed: None,
             seek_wheel: Default::default(),
-            volume_wheel: Default::default(),
             time_left: on("time_left"),
             page: Page::Home,
             back: Vec::new(),
@@ -948,6 +967,7 @@ impl eframe::App for App {
         self.pump(ctx, frame, now);
         self.account_tick();
         self.follow(ctx);
+        self.shorts_tick(ctx);
         self.tell_viewing();
         self.downloads_tick();
         self.save_library();
@@ -1049,7 +1069,8 @@ impl eframe::App for App {
                 ctx.request_repaint_after(Duration::from_secs(1));
             }
         } else if moving || playing {
-            let still = !moving && !self.mini.busy() && !shell::browse_moves(self);
+            // A Short's view has nothing that drifts: the player draws the video by itself.
+            let still = !moving && !self.mini.busy() && (up && self.shorts.on || !shell::browse_moves(self));
             pace::repaint_after(ctx, pace::playback_gap(self.high_refresh, still));
         } else if loading {
             ctx.request_repaint_after(Duration::from_millis(250));
@@ -1342,6 +1363,7 @@ impl eframe::App for App {
         if !self.watching {
             self.drawer.close();
             self.gestures.stage = None;
+            self.player.show_aside(None);
         }
         self.warm_pointed(&ctx, now);
         self.gesture_after(&ctx);
@@ -1384,7 +1406,6 @@ impl eframe::App for App {
         // bar seeks, rather than scrolls.
         let bars = std::mem::take(&mut self.seek_wheel.drawn);
         self.gesture_input(ctx, raw, &bars);
-        self.volume_by_wheel(ctx, &mut raw.events, raw.time.unwrap_or(0.0), &bars);
         self.seek_by_wheel(ctx, &mut raw.events, raw.time.unwrap_or(0.0));
         let viewport_h = raw.screen_rect.map_or(800.0, |r| r.height());
         self.wheel.smooth = self.smooth_scroll;
@@ -1502,6 +1523,8 @@ impl App {
             ("ambient", self.ambient),
             ("stable_volume", self.even),
             ("get_ready", self.get_ready),
+            ("shorts", self.shorts.show),
+            ("shorts_auto", self.shorts.auto),
             ("corner_left", self.corner_at[0]),
             ("corner_top", self.corner_at[1]),
             ("tell_youtube", self.account.tell),

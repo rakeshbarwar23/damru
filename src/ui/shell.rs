@@ -658,6 +658,8 @@ pub fn sidebar(app: &mut App, ui: &mut Ui, drawer: bool) {
     }
     nav(ui, icon::HOUSE, crate::tr!("settings-home"), Page::Home, on_home, &mut go_to);
     for (glyph, label, page) in [
+        (icon::SHORTS, crate::tr!("shorts"), Page::Shorts),
+        (icon::CHARTS, crate::tr!("charts"), Page::Charts { hyped: false }),
         (icon::USERS, crate::tr!("following"), Page::Following),
         (icon::HISTORY, crate::tr!("history"), Page::History),
         (icon::CLOCK, crate::tr!("watch-later"), Page::Shelf(crate::account::Shelf::WatchLater)),
@@ -665,10 +667,10 @@ pub fn sidebar(app: &mut App, ui: &mut Ui, drawer: bool) {
         (icon::LIST_VIDEO, crate::tr!("playlists"), Page::Playlists),
         (icon::DOWNLOAD, crate::tr!("downloads"), Page::Downloads),
     ] {
-        if matches!(page, Page::Shelf(_)) && !app.account.on() {
+        if matches!(page, Page::Shelf(_)) && !app.account.on() || page == Page::Shorts && !app.shorts.show {
             continue;
         }
-        let on = page == here || page == Page::Playlists && matches!(here, Page::Playlist(_) | Page::Online(_));
+        let on = page == here || page == Page::Playlists && matches!(here, Page::Playlist(_) | Page::Online(_)) || matches!(page, Page::Charts { .. }) && matches!(here, Page::Charts { .. } | Page::Chart { .. });
         let ring = page == Page::Downloads;
         nav(ui, glyph, label, page, on, &mut go_to);
         if ring && a > 0.5 {

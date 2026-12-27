@@ -427,6 +427,25 @@ impl Session {
         Ok(crate::browse::listing(&self.post(http, "browse", ask).await?, None))
     }
 
+    /// Home narrowed to a topic, by what asks for it or for the next of it.
+    pub async fn topic(&self, http: &reqwest::Client, token: &str) -> anyhow::Result<Listing> {
+        Ok(crate::browse::listing(&self.post(http, "browse", json!({"continuation": token})).await?, None))
+    }
+
+    /// Some of a mix, made for the account.
+    pub async fn mix(&self, http: &reqwest::Client, id: &str, video: &str) -> anyhow::Result<(String, Vec<crate::model::Video>)> {
+        crate::browse::read_mix(&self.post(http, "next", json!({"videoId": video, "playlistId": id})).await?)
+    }
+
+    /// Shorts one after another, as YouTube picks them for the account.
+    pub async fn shorts(&self, http: &reqwest::Client, more: Option<&str>) -> anyhow::Result<Listing> {
+        let (first, token) = match more {
+            Some(m) => (None, m.to_owned()),
+            None => crate::browse::read_first_short(&self.post(http, "reel/reel_item_watch", crate::browse::first_short()).await?)?,
+        };
+        Ok(crate::browse::read_shorts(first, &self.post(http, "reel/reel_watch_sequence", json!({"sequenceParams": token})).await?))
+    }
+
     /// Every channel subscribed to.
     pub async fn subscriptions(&self, http: &reqwest::Client) -> anyhow::Result<Vec<Channel>> {
         let mut all: Vec<Channel> = Vec::new();
@@ -489,7 +508,7 @@ fn nonce() -> String {
     sha1::Sha1::digest(format!("{now} {}", std::process::id())).iter().take(16).map(|b| LETTERS[usize::from(b & 63)] as char).collect()
 }
 
-fn read_playlists(answer: &Value) -> Vec<Playlist> {
+pub fn read_playlists(answer: &Value) -> Vec<Playlist> {
     let newer = find(answer, "lockupViewModel").into_iter().filter(|v| v["contentType"] == "LOCKUP_CONTENT_TYPE_PLAYLIST").filter_map(|v| {
         let count = find(&v["contentImage"], "thumbnailBadgeViewModel").iter().find_map(|b| b["text"].as_str()).unwrap_or_default().to_owned();
         let picture = find(&v["contentImage"], "image").iter().find_map(|i| crate::browse::image(i));

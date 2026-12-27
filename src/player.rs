@@ -29,6 +29,9 @@ pub type Place = [f64; 4];
 /// How long 4K may take to start, and to go on once it has stopped for the network.
 const STARTS_IN: Duration = Duration::from_secs(12);
 const GOES_ON_IN: Duration = Duration::from_secs(6);
+/// The most a Short starts with, wide and high.
+pub const SMALL: (u32, u32) = (720, 1280);
+
 /// After as many videos that didn't play in 4K, no more are tried by themselves.
 const TRIES: u32 = 2;
 
@@ -61,6 +64,10 @@ fn going(error: bool, ready: bool, picture: bool, since: Duration, still: Durati
 
 pub struct Player {
     engine: Option<engine::Engine>,
+    /// Others by their video, loaded and paused out of sight: the next Short, and the one before.
+    aside: Vec<(String, engine::Engine)>,
+    /// It starts with what little there is.
+    hurried: bool,
     /// The volume slider's position, 0..1.
     volume: f32,
     /// The slider goes by how loud it sounds, not by the signal.
@@ -117,7 +124,7 @@ fn gain(volume: f32, log: bool) -> f32 {
 
 impl Player {
     pub fn new(volume: f32, log_volume: bool) -> Self {
-        Self { engine: None, volume, log_volume, start: None, listed: None, place: None, most: None, speed: 1.0, loud: None, even: false, fill: false, hold: false, stream: None, list: None, wanted: 0, sharp: None, since: Instant::now(), still: None, refused: false, eased: false, failures: 0, voice: None, seen: Default::default(), told: false }
+        Self { engine: None, aside: Vec::new(), hurried: false, volume, log_volume, start: None, listed: None, place: None, most: None, speed: 1.0, loud: None, even: false, fill: false, hold: false, stream: None, list: None, wanted: 0, sharp: None, since: Instant::now(), still: None, refused: false, eased: false, failures: 0, voice: None, seen: Default::default(), told: false }
     }
 
     /// Plays `stream` in `window`, from `start`, in place of what played.
@@ -137,7 +144,9 @@ impl Player {
         self.loud = stream.loud;
         let sharp = self.sharp();
         self.sharp = sharp.as_ref().map(|s| s.0);
-        let engine = engine::Engine::new(window, &stream.hls, sharp.as_ref().map(|s| s.1.as_str()), crate::yt::UA, self.listed)?;
+        let waiting = self.aside.iter().position(|(id, _)| *id == stream.video.id).filter(|_| sharp.is_none()).map(|i| self.aside.remove(i).1);
+        let engine = waiting.map_or_else(|| engine::Engine::new(window, &stream.hls, sharp.as_ref().map(|s| s.1.as_str()), crate::yt::UA, self.listed), Ok)?;
+        engine.brief(false);
         engine.set_gain(self.gain());
         engine.set_fill(self.fill);
         engine.set_most(self.most);
@@ -149,6 +158,67 @@ impl Player {
         self.engine = Some(engine);
         self.tick();
         Ok(())
+    }
+
+    /// Has `stream` loaded beside what plays, to start at once when it's asked for; `keep` are the
+    /// only ones that stay so.
+    pub fn get_ready(&mut self, window: &impl HasWindowHandle, stream: &Stream, keep: &[&str]) {
+        self.aside.retain(|(id, _)| keep.contains(&id.as_str()));
+        let id = &stream.video.id;
+        if engine::SPARE == 0 || self.is_aside(id) || self.stream.as_ref().is_some_and(|s| s.video.id == *id) {
+            return;
+        }
+        if self.aside.len() >= engine::SPARE {
+            self.aside.remove(0);
+        }
+        match engine::Engine::new(window, &stream.hls, None, crate::yt::UA, stream.video.duration.map(|s| Duration::from_secs(s.into()))) {
+            Ok(e) => {
+                e.brief(true);
+                e.set_most(Some(SMALL));
+                self.aside.push((id.clone(), e));
+            }
+            Err(e) => log::warn!("player: {e}"),
+        }
+    }
+
+    /// One more can wait beside.
+    pub const fn has_room() -> bool {
+        engine::SPARE > 0
+    }
+
+    pub fn is_aside(&self, id: &str) -> bool {
+        self.aside.iter().any(|(a, _)| a == id)
+    }
+
+    /// Puts what plays beside, back at its start, rather than away.
+    pub fn put_aside(&mut self) {
+        let fine = self.error().is_none() && self.sharp.is_none() && self.start.is_none();
+        if let (Some(e), Some(s)) = (self.engine.take_if(|_| fine && engine::SPARE > 0), &self.stream) {
+            e.pause();
+            e.seek(0.0);
+            e.brief(true);
+            if self.aside.len() >= engine::SPARE {
+                self.aside.remove(0);
+            }
+            self.aside.push((s.video.id.clone(), e));
+        }
+        self.stop();
+    }
+
+    pub fn clear_aside(&mut self) {
+        self.aside.clear();
+    }
+
+    /// Shows one of those beside there, and none of the others.
+    pub fn show_aside(&self, which: Option<(&str, Place)>) {
+        for (id, e) in &self.aside {
+            e.place(which.filter(|(w, _)| w == id).map(|w| w.1));
+        }
+    }
+
+    /// Whether to start with what little there is.
+    pub fn set_hurried(&mut self, on: bool) {
+        self.hurried = on;
     }
 
     /// What's to play in more than 1080 lines, and its list; `None` if nothing is.
@@ -222,6 +292,10 @@ impl Player {
                     e.play();
                 }
             }
+        }
+        if self.hurried && self.start.is_none() && e.hurry() {
+            // Once: should the network stop it later, it waits as any does.
+            self.hurried = false;
         }
         let Some(sharp) = self.sharp else { return };
         if e.wanted() && e.waiting() {
@@ -428,6 +502,25 @@ mod tests {
         assert_eq!((evened(None), evened(Some(0.0))), (1.0, 1.0));
         assert!((evened(Some(6.0)) - 0.501).abs() < 0.01);
         assert!((evened(Some(-20.0)) - 1.995).abs() < 0.01, "a very quiet one only so far");
+    }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
+    #[test]
+    fn the_next_waits_beside_and_the_last_goes_there() {
+        let named = |id: &str| Stream { video: crate::model::Video { id: id.into(), duration: Some(20), ..Default::default() }, ..stream(20) };
+        let mut p = Player::new(1.0, true);
+        p.load(&NoWindow, &named("a"), None).unwrap();
+        p.get_ready(&NoWindow, &named("a"), &["b"]);
+        assert!(!p.is_aside("a"), "it plays");
+        p.get_ready(&NoWindow, &named("b"), &["b"]);
+        assert!(p.is_aside("b"));
+        p.put_aside();
+        p.load(&NoWindow, &named("b"), None).unwrap();
+        assert!(p.playing() && p.is_aside("a") && !p.is_aside("b") && p.position() < Duration::from_secs(1));
+        p.get_ready(&NoWindow, &named("c"), &["a", "c"]);
+        assert!(p.is_aside("a") && p.is_aside("c"));
+        p.get_ready(&NoWindow, &named("d"), &["d"]);
+        assert!(!p.is_aside("a") && p.is_aside("d"), "only those near stay");
     }
 
     struct NoWindow;

@@ -42,7 +42,7 @@ pub(super) enum Flash {
 const FLASH_SECS: f64 = 0.7;
 
 #[derive(Clone, Copy)]
-enum Mark {
+pub(super) enum Mark {
     Glyph(char),
     Path(&'static str),
 }
@@ -286,7 +286,7 @@ fn blank(ui: &mut Ui, at: egui::Pos2, d: f32, key: &str, tip: &str) -> Response 
     resp
 }
 
-fn button(ui: &mut Ui, at: egui::Pos2, k: f32, key: &str, tip: &str, mark: Mark, on: bool) -> Response {
+pub(super) fn button(ui: &mut Ui, at: egui::Pos2, k: f32, key: &str, tip: &str, mark: Mark, on: bool) -> Response {
     let resp = blank(ui, at, 40.0 * k, key, tip);
     let color = white(if on || resp.hovered() { 1.0 } else { 0.88 });
     let size = if resp.is_pointer_button_down_on() { 18.0 } else { 19.5 } * k;
@@ -298,7 +298,7 @@ fn button(ui: &mut Ui, at: egui::Pos2, k: f32, key: &str, tip: &str, mark: Mark,
 }
 
 /// The volume: its slider comes out beside it while it's pointed at. Where the next thing goes.
-fn volume(app: &mut App, ui: &mut Ui, at: egui::Pos2, step: f32, k: f32) -> f32 {
+pub(super) fn volume(app: &mut App, ui: &mut Ui, at: egui::Pos2, step: f32, k: f32) -> f32 {
     let vol = app.player.volume();
     let glyph = if vol == 0.0 { icon::VOLUME_X } else if vol < 0.5 { icon::VOLUME_1 } else { icon::VOLUME_2 };
     let resp = button(ui, at, k, "volume", &with_key(crate::tr!("ui-mute"), "M"), Mark::Glyph(glyph), false);
@@ -454,7 +454,7 @@ enum Menu {
 const ROW: f32 = 38.0;
 
 /// The gear's menu: switches, and rows that lead to a list of their own.
-fn settings(app: &mut App, ui: &Ui, gear: &Response, picture: Rect) {
+pub(super) fn settings(app: &mut App, ui: &Ui, gear: &Response, picture: Rect) {
     let id = gear.id.with("menu");
     if !egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(gear)) {
         ui.data_mut(|d| d.remove::<Menu>(id));
@@ -645,6 +645,9 @@ pub(super) fn video_menu(app: &mut App, ui: &mut Ui) {
     if widgets::menu_action(ui, icon::REPEAT, if app.looping { crate::tr!("loop-stop") } else { crate::tr!("loop") }) {
         app.toggle_loop();
     }
+    if !v.live && widgets::menu_action(ui, icon::MIX, crate::tr!("mix-start")) {
+        app.play(v.as_mix(), None);
+    }
     if widgets::menu_action(ui, icon::PICTURE_IN_PICTURE, crate::tr!("pop-out")) {
         app.actions.push(Action::Mini(true));
     }
@@ -806,7 +809,7 @@ fn again(ui: &Ui, picture: Rect) -> Response {
 /// At the end of one with another to follow: which, in how long, and a way out.
 fn up_next(app: &mut App, ui: &mut Ui, picture: Rect, radius: f32) {
     let (Some(v), Some(since)) = (app.upcoming().cloned(), app.along.ended) else { return };
-    let left = (next::WAIT - (super::clock() - since)).max(0.0);
+    let left = (app.wait() - (super::clock() - since)).max(0.0);
     ui.painter().rect_filled(picture, radius, Color32::from_black_alpha(190));
     let (c, w) = (picture.center(), picture.width() - 48.0);
     let small = picture.height() < 260.0;
@@ -839,9 +842,10 @@ fn up_next(app: &mut App, ui: &mut Ui, picture: Rect, radius: f32) {
 
 /// Where the video in the corner goes, over a player bar `bar_h` high.
 /// `at`: which corner, left and top.
-fn corner_rect(screen: Rect, bar_h: f32, at: [bool; 2]) -> Rect {
+/// `tall`: a Short's.
+fn corner_rect(screen: Rect, bar_h: f32, at: [bool; 2], tall: bool) -> Rect {
     let w = (screen.width() * 0.26).clamp(250.0, 420.0);
-    let size = vec2(w, w * 9.0 / 16.0);
+    let size = if tall { vec2(1.0, 16.0 / 9.0) * w.min(270.0).min(screen.height() * 0.36).max(236.0) } else { vec2(w, w * 9.0 / 16.0) };
     let x = if at[0] { screen.left() + 18.0 } else { screen.right() - 18.0 - w };
     let y = if at[1] { screen.top() + super::titlebar::HEIGHT + 8.0 } else { screen.bottom() - bar_h - 16.0 - size.y };
     Rect::from_min_size(pos2(x, y), size)
@@ -849,7 +853,8 @@ fn corner_rect(screen: Rect, bar_h: f32, at: [bool; 2]) -> Rect {
 
 /// Whether the video plays in the corner now: its view closed, and nothing that wants the room.
 pub(super) fn cornered(app: &App) -> bool {
-    (app.corner || app.corner_asked) && !app.corner_shut && !app.watching && !app.settings_open && app.video.is_some() && app.video_error.is_none() && (crate::shader::can_cut() || !cfg!(target_os = "macos"))
+    // A Short only when it's sent there: it would go round and round.
+    (app.corner && !app.shorts.on || app.corner_asked) && !app.corner_shut && !app.watching && !app.settings_open && app.video.is_some() && app.video_error.is_none() && (crate::shader::can_cut() || !cfg!(target_os = "macos"))
 }
 
 /// Beside a play button at `c`: 10 seconds back and on, `step` from it, and past them the video
@@ -884,7 +889,7 @@ pub(super) fn corner(app: &mut App, ctx: &egui::Context, now: f64) {
     let side = if shell::is_rail(app) { shell::rail_w(app) } else { shell::sidebar_w(app, ctx) };
     let (screen, bar_h) = (ctx.content_rect(), app.bar_height());
     let screen = screen.with_min_x(screen.left() + side);
-    let (home, off_id) = (corner_rect(screen, bar_h, app.corner_at), egui::Id::unique("corner-off"));
+    let (home, off_id) = (corner_rect(screen, bar_h, app.corner_at, app.shorts.on), egui::Id::unique("corner-off"));
     // Carried by the pointer, or gliding to the corner it was let go near.
     let off: egui::Vec2 = ctx.data(|d| d.get_temp(off_id)).unwrap_or_default();
     let r = home.translate(off);
@@ -899,7 +904,7 @@ pub(super) fn corner(app: &mut App, ctx: &egui::Context, now: f64) {
             to += resp.drag_delta();
         } else if resp.drag_stopped() {
             app.corner_at = [r.center().x < screen.center().x, r.center().y < screen.center().y];
-            to = r.min - corner_rect(screen, bar_h, app.corner_at).min;
+            to = r.min - corner_rect(screen, bar_h, app.corner_at, app.shorts.on).min;
             ctx.request_repaint();
         } else if off != Vec2::ZERO {
             to *= (-14.0 * ui.input(|i| i.stable_dt).min(0.05)).exp();
@@ -912,7 +917,6 @@ pub(super) fn corner(app: &mut App, ctx: &egui::Context, now: f64) {
             ctx.data_mut(|d| d.insert_temp(off_id, to));
         }
         widgets::soft_shadow(ui, r, radius, 28.0, 0.5);
-        app.volume_wheel.cover(ui, r, false);
         watch::picture(app, ui, r, radius, true, now);
         captions(app, ui, r, 0.0);
         flashed(app, ui, r);
@@ -992,7 +996,7 @@ mod tests {
         for w in [760.0, 1360.0, 3000.0] {
             let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(w, 700.0));
             for at in [[false, false], [true, false], [false, true], [true, true]] {
-                let r = corner_rect(screen, 84.0, at);
+                let r = corner_rect(screen, 84.0, at, false);
                 assert!(screen.contains_rect(r) && r.bottom() <= 700.0 - 84.0 && (r.width() / r.height() - 16.0 / 9.0).abs() < 0.01);
                 assert_eq!([r.center().x < screen.center().x, r.center().y < screen.center().y], at);
             }

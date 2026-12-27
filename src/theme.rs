@@ -832,6 +832,10 @@ pub mod icon {
     pub const SPEAKS: char = '\u{f010}';
     pub const REFRESH: char = '\u{f011}';
     pub const LETTERS: char = '\u{f012}';
+    pub const SHORTS: char = '\u{f013}';
+    pub const COMMENT: char = '\u{f014}';
+    pub const MIX: char = '\u{f015}';
+    pub const CHARTS: char = '\u{f016}';
 }
 
 /// Inter (SIL OFL 1.1), the default face: regular / semibold / extra bold, subset to

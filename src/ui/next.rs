@@ -83,7 +83,8 @@ fn leave(places: &mut Vec<(String, u32, u32)>, id: &str, at: f32, total: f32) {
 impl App {
     /// Where `video` starts when nothing else is asked: where it was left.
     pub(super) fn resume_at(video: &Video) -> Option<u32> {
-        left_at(&video.id)
+        // A Short always starts at its start.
+        left_at(&video.id).filter(|_| !video.short)
     }
 
     /// The stream's here: its subtitles, and the parts to skip.
@@ -99,6 +100,7 @@ impl App {
 
     pub(super) fn ask_parts(&mut self) {
         if self.skips.contains(&true)
+            && !self.shorts.on
             && let Some(v) = &self.video
         {
             self.backend.request(Req::Parts { id: v.id.clone(), ask: self.asks });
@@ -148,31 +150,43 @@ impl App {
 
     /// What's next: the queue's first, else the first related one not just seen.
     pub(super) fn upcoming(&self) -> Option<&Video> {
-        self.queue.first().or_else(|| {
+        if self.shorts.on {
+            return self.shorts.after();
+        }
+        self.queue.first().or_else(|| self.mix.as_ref()?.after()).or_else(|| {
             let Some(Ok(d)) = &self.details else { return None };
-            d.related.iter().find(|v| !v.live && !self.before.iter().any(|b| b.id == v.id))
+            d.related.iter().find(|v| !v.live && v.mix.is_none() && !self.before.iter().any(|b| b.id == v.id))
         })
     }
 
     pub(super) fn play_next(&mut self) {
+        if self.shorts.on {
+            return self.short_step(true);
+        }
+        // Out of the queue as it plays.
         let Some(v) = self.upcoming().cloned() else { return };
-        self.queue.retain(|q| q.id != v.id);
         self.play_quietly(v);
     }
 
     /// Plays `v` where the last one did: in the corner or the mini player, not brought up.
-    fn play_quietly(&mut self, v: Video) {
+    pub(super) fn play_quietly(&mut self, v: Video) {
         let (watching, settings) = (self.watching, self.settings_open);
         self.play(v, None);
         (self.watching, self.settings_open) = (watching, settings);
     }
 
     pub(super) fn has_previous(&self) -> bool {
+        if self.shorts.on {
+            return self.shorts.has_before();
+        }
         !self.before.is_empty() || self.shown_position() > 5.0
     }
 
     /// The start of this one, or from there the one before it.
     pub(super) fn play_previous(&mut self) {
+        if self.shorts.on {
+            return self.short_step(false);
+        }
         if self.shown_position() > 5.0 || self.before.is_empty() {
             self.seek(0.0);
             return;
@@ -199,7 +213,7 @@ impl App {
 
     /// `video` gives way to another.
     pub(super) fn gone_by(&mut self) {
-        if let Some(v) = self.video.take().filter(|v| !v.title.is_empty()) {
+        if let Some(v) = self.video.take().filter(|v| !v.title.is_empty() && !v.short) {
             self.before.retain(|b| b.id != v.id);
             self.before.push(v);
             if self.before.len() > BEFORE {
@@ -216,9 +230,14 @@ impl App {
         }
     }
 
+    /// How long the next one waits: in a mix it comes at once, as music does.
+    pub(super) fn wait(&self) -> f64 {
+        if self.queue.is_empty() && self.mixing() { 0.0 } else { WAIT }
+    }
+
     /// Whether the next video comes by itself.
     pub(super) fn goes_on(&self) -> bool {
-        !self.along.stay && !self.looping && self.sleep != Some(Sleep::End) && (self.autoplay || !self.queue.is_empty()) && self.upcoming().is_some()
+        !self.shorts.on && !self.along.stay && !self.looping && self.sleep != Some(Sleep::End) && (self.autoplay || !self.queue.is_empty() || self.mixing()) && self.upcoming().is_some()
     }
 
     /// Once a frame, seen or not: notes the place, skips what's to be skipped, and goes on to
@@ -239,6 +258,9 @@ impl App {
         let (at, total) = (self.player.position().as_secs_f32(), self.length());
         if self.player.ended() {
             leave(&mut PLACES.lock().unwrap(), &id, total, total);
+            if self.shorts.on && self.short_over() {
+                return;
+            }
             if self.looping && self.length() > 0.0 {
                 self.seek(0.0);
                 self.player.play();
@@ -251,7 +273,7 @@ impl App {
                 self.along.stay = true;
             }
             if self.goes_on() {
-                if since >= WAIT {
+                if since >= self.wait() {
                     self.play_next();
                 } else {
                     ctx.request_repaint_after(std::time::Duration::from_millis(200));
@@ -263,7 +285,7 @@ impl App {
         if !self.playing() || self.seek_drag.is_some() {
             return;
         }
-        if total > 0.0 && at > 0.0 {
+        if total > 0.0 && at > 0.0 && !self.shorts.on {
             leave(&mut PLACES.lock().unwrap(), &id, at, total);
         }
         let before = self.along.before.replace(at).unwrap_or(-1.0);

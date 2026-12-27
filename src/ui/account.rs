@@ -404,7 +404,7 @@ pub(super) fn shelf(app: &mut App, ui: &mut Ui, page: &Page, again: bool, remove
         ui.vertical_centered(|ui| ui.label(RichText::new(crate::tr!("account-expired")).font(theme::regular(14.0)).color(theme::text_dim())));
         return;
     }
-    let pick = ui.push_id(page, |ui| videos::grid(ui, &l.got.videos, "shelf", true, remove)).inner;
+    let pick = ui.push_id(page, |ui| videos::listed(ui, l, "shelf", true, remove, app.shorts.show)).inner;
     videos::foot(app, ui, page);
     if let Some(p) = pick {
         p.run(app);

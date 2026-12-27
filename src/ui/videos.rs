@@ -17,6 +17,8 @@ pub(super) const GAP: f32 = 18.0;
 const CARD_TEXT: f32 = 92.0;
 /// This far above a list's end, the next of it is asked for.
 const AHEAD: f32 = 900.0;
+/// Shorts come eight at a time, and slowly.
+const AHEAD_SHORTS: f32 = 2000.0;
 
 /// A search's or a channel's videos, as far as they've been asked for.
 #[derive(Default)]
@@ -27,6 +29,13 @@ pub(super) struct List {
     ask: Option<u64>,
     /// When it was first asked for, on the app's clock.
     since: f64,
+}
+
+impl List {
+    /// More of it is on its way.
+    pub(super) fn waits(&self) -> bool {
+        self.ask.is_some()
+    }
 }
 
 impl App {
@@ -65,7 +74,7 @@ impl App {
     }
 
     /// Asks for the first of `page`'s list, or for the next of it.
-    fn ask_list(&mut self, page: &Page) {
+    pub(super) fn ask_list(&mut self, page: &Page) {
         self.list_asks += 1;
         let ask = self.list_asks;
         let Some((_, l)) = self.lists.iter_mut().find(|(p, _)| p == page) else { return };
@@ -91,9 +100,14 @@ impl App {
 impl Listing {
     /// `next` after what's here: none twice.
     fn add(&mut self, next: Listing) {
-        let had = self.videos.len();
+        let had = self.videos.len() + self.shorts.len();
+        for v in next.shorts {
+            if !self.shorts.iter().any(|o| o.id == v.id) {
+                self.shorts.push(v);
+            }
+        }
         for v in next.videos {
-            if !self.videos.iter().any(|o| o.id == v.id) {
+            if !self.videos.iter().any(|o| o.same(&v)) {
                 self.videos.push(v);
             }
         }
@@ -102,9 +116,15 @@ impl Listing {
                 self.channels.push(c);
             }
         }
+        // The next part of a list has none of these.
+        if !next.topics.is_empty() {
+            self.topics = next.topics;
+        }
+        self.shelves.extend(next.shelves);
+        self.charts.extend(next.charts);
         self.channel = self.channel.take().or(next.channel);
         // A part with nothing new, but a next one: it could go on so for ever.
-        self.more = next.more.filter(|m| self.videos.len() > had && self.more.as_ref() != Some(m));
+        self.more = next.more.filter(|m| self.videos.len() + self.shorts.len() > had && self.more.as_ref() != Some(m));
     }
 }
 
@@ -126,6 +146,8 @@ impl Pick {
     pub(super) fn run(self, app: &mut App) {
         match self {
             Self::Play(v) => app.play(v, None),
+            // A mix is no one video: it plays.
+            Self::Queue(v, _) if v.mix.is_some() => app.play(v, None),
             Self::Queue(v, first) => app.add_to_queue(v, first),
             Self::Save(v) => app.dialog = Some(super::dialogs::Dialog::Save(v, String::new())),
             Self::Download(v) => app.ask_download(v),
@@ -150,23 +172,39 @@ pub(super) fn search(app: &mut App, ui: &mut Ui, query: &str) {
         ui.add_space(10.0);
     }
     let Some((_, l)) = app.lists.last() else { return };
-    pick = grid(ui, &l.got.videos, "search", true, None).or(pick);
+    pick = listed(ui, l, "search", true, None, app.shorts.show).or(pick);
     foot(app, ui, &page);
     if let Some(p) = pick {
         p.run(app);
     }
 }
 
-pub(super) fn channel(app: &mut App, ui: &mut Ui, key: &str) {
-    let page = Page::Channel(key.to_owned());
+/// `shorts`: its Shorts, rather than its other videos.
+pub(super) fn channel(app: &mut App, ui: &mut Ui, key: &str, shorts: bool) {
+    let page = if shorts { Page::ChannelShorts(key.to_owned()) } else { Page::Channel(key.to_owned()) };
     app.list(&page);
     let Some((_, l)) = app.lists.last() else { return };
-    if let Some(c) = l.got.channel.clone() {
+    // Going over to its Shorts and back, the head stays while they're on their way.
+    let other = if shorts { Page::Channel(key.to_owned()) } else { Page::ChannelShorts(key.to_owned()) };
+    let whose = l.got.channel.clone().or_else(|| app.lists.iter().find(|(p, _)| *p == other)?.1.got.channel.clone());
+    if let Some(c) = whose {
         channel_head(app, ui, &c);
-        ui.add_space(24.0);
+        ui.add_space(20.0);
+        if app.shorts.show && (c.shorts || shorts) {
+            let to = ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                let videos = widgets::pill(ui, crate::tr!("channel-videos"), None, !shorts).clicked();
+                let short = widgets::pill(ui, crate::tr!("shorts"), None, shorts).clicked();
+                videos && shorts || short && !shorts
+            });
+            if to.inner {
+                app.actions.push(Action::Go(other));
+            }
+            ui.add_space(20.0);
+        }
     }
     let Some((_, l)) = app.lists.last() else { return };
-    let pick = grid(ui, &l.got.videos, "channel", false, None);
+    let pick = if shorts { super::shorts::grid(ui, &l.got.shorts, "channel-shorts") } else { grid(ui, &l.got.videos, "channel", false, None) };
     foot(app, ui, &page);
     if let Some(p) = pick {
         p.run(app);
@@ -177,7 +215,7 @@ pub(super) fn channel(app: &mut App, ui: &mut Ui, key: &str) {
 /// nears.
 pub(super) fn foot(app: &mut App, ui: &mut Ui, page: &Page) {
     let Some((_, l)) = app.lists.last() else { return };
-    let empty = l.got.videos.is_empty() && l.got.channels.is_empty();
+    let empty = l.got.videos.is_empty() && l.got.shorts.is_empty() && l.got.channels.is_empty() && l.got.shelves.is_empty() && l.got.charts.is_empty();
     ui.add_space(if empty { 72.0 } else { 20.0 });
     if let Some(why) = l.error.clone() {
         ui.vertical_centered(|ui| {
@@ -191,9 +229,22 @@ pub(super) fn foot(app: &mut App, ui: &mut Ui, page: &Page) {
         ui.vertical_centered(widgets::loader);
     } else if empty {
         ui.vertical_centered(|ui| ui.label(RichText::new(crate::tr!("nav-no-results")).font(theme::semibold(18.0)).color(theme::text_dim())));
-    } else if l.got.more.is_some() && ui.cursor().top() < ui.clip_rect().bottom() + AHEAD {
+    } else if l.got.more.is_some() && ui.cursor().top() < ui.clip_rect().bottom() + if *page == Page::Shorts { AHEAD_SHORTS } else { AHEAD } {
         app.ask_list(page);
     }
+}
+
+/// `l`'s videos, and after the first rows of them its Shorts, if they're to be shown.
+pub(super) fn listed(ui: &mut Ui, l: &List, key: &str, channels: bool, remove: Option<&str>, shorts: bool) -> Option<Pick> {
+    if !shorts || l.got.shorts.is_empty() {
+        return grid(ui, &l.got.videos, key, channels, remove);
+    }
+    let (first, rest) = l.got.videos.split_at(l.got.videos.len().min(2 * columns(ui.available_width())));
+    let mut pick = grid(ui, first, key, channels, remove);
+    ui.add_space(26.0);
+    pick = super::shorts::row(ui, &l.got.shorts, key).or(pick);
+    ui.add_space(26.0);
+    ui.push_id("rest", |ui| grid(ui, rest, &format!("{key}-rest"), channels, remove)).inner.or(pick)
 }
 
 /// How many cards go beside each other in `room`, and how wide each is.
@@ -219,7 +270,7 @@ pub(super) fn grid<'a>(ui: &mut Ui, videos: impl IntoIterator<Item = &'a Video>,
         for (row, some) in videos.chunks(columns).enumerate() {
             ui.horizontal(|ui| {
                 for (i, v) in some.iter().enumerate() {
-                    let p = arrive::item(ui, shown, row * columns + i, 16.0, |ui| ui.push_id(&v.id, |ui| card(ui, v, w, channels, remove)).inner);
+                    let p = arrive::item(ui, shown, row * columns + i, 16.0, |ui| ui.push_id((&v.id, &v.mix), |ui| card(ui, v, w, channels, remove)).inner);
                     pick = p.or(pick.take());
                 }
             });
@@ -230,7 +281,7 @@ pub(super) fn grid<'a>(ui: &mut Ui, videos: impl IntoIterator<Item = &'a Video>,
 
 /// A click plays it; the middle button, or ⌘, puts it in the queue, as a browser opens a tab
 /// behind the one you're on.
-fn clicked(ui: &Ui, resp: &egui::Response, v: &Video) -> Option<Pick> {
+pub(super) fn clicked(ui: &Ui, resp: &egui::Response, v: &Video) -> Option<Pick> {
     if resp.hovered() {
         // Pointed at a moment, it's got ready to play (`App::get_ready`).
         ui.data_mut(|d| d.insert_temp(egui::Id::unique("pointed-at"), v.id.clone()));
@@ -240,9 +291,18 @@ fn clicked(ui: &Ui, resp: &egui::Response, v: &Video) -> Option<Pick> {
 }
 
 /// A right click on a video: what can be done with it.
-fn menu(resp: &egui::Response, v: &Video, remove: Option<&str>, pick: &mut Option<Pick>) {
+pub(super) fn menu(resp: &egui::Response, v: &Video, remove: Option<&str>, pick: &mut Option<Pick>) {
     widgets::right_click_menu(resp).show(|ui| {
         widgets::menu_body(ui, 190.0);
+        if v.mix.is_some() {
+            if widgets::menu_action(ui, icon::PLAY, crate::tr!("mix-play")) {
+                *pick = Some(Pick::Play(v.clone()));
+            }
+            return;
+        }
+        if !v.live && widgets::menu_action(ui, icon::MIX, crate::tr!("mix-start")) {
+            *pick = Some(Pick::Play(v.as_mix()));
+        }
         if widgets::menu_action(ui, icon::SKIP_FORWARD, crate::tr!("queue-next")) {
             *pick = Some(Pick::Queue(v.clone(), true));
         }
@@ -303,7 +363,7 @@ fn card(ui: &mut Ui, v: &Video, w: f32, channels: bool, remove: Option<&str>) ->
     picture(ui, &resp, v, thumb, theme::thumb_radius() * 1.5);
     let mut pick = clicked(ui, &resp, v);
     menu(&resp, v, remove, &mut pick);
-    if corner_button(ui, &resp, thumb, 0, icon::LIST_MUSIC, crate::tr!("queue-add")) {
+    if v.mix.is_none() && corner_button(ui, &resp, thumb, 0, icon::LIST_MUSIC, crate::tr!("queue-add")) {
         pick = Some(Pick::Queue(v.clone(), false));
     }
     if remove.is_some_and(|what| corner_button(ui, &resp, thumb, 1, icon::X, what)) {
@@ -344,7 +404,7 @@ pub(super) fn row_with(ui: &mut Ui, v: &Video, glyph: char, tip: &str) -> (Optio
     picture(ui, &resp, v, thumb, theme::thumb_radius() * 1.2);
     let mut pick = clicked(ui, &resp, v);
     menu(&resp, v, None, &mut pick);
-    let extra = corner_button(ui, &resp, thumb, 0, glyph, tip);
+    let extra = v.mix.is_none() && corner_button(ui, &resp, thumb, 0, glyph, tip);
     let (x, tw) = (thumb.right() + 12.0, w - thumb_w - 12.0);
     let g = widgets::galley_wrapped_based(ui, &v.title, theme::semibold(13.5), theme::text(), tw, 2, None);
     let y = rect.top() + 1.0 + g.size().y + 4.0;
@@ -373,6 +433,19 @@ fn picture(ui: &Ui, resp: &egui::Response, v: &Video, thumb: Rect, radius: f32) 
     if h > 0.0 {
         ui.painter().rect_filled(thumb, radius, theme::shade(0.3 * h));
         widgets::play_triangle(ui, thumb.center(), 14.0, theme::with_alpha(Color32::WHITE, h));
+    }
+    if v.mix.is_some() {
+        // More under it, and what it is.
+        for (i, a) in [(1.0, 0.45), (2.0, 0.22)] {
+            let edge = Rect::from_min_max(pos2(thumb.left() + radius + 6.0 * i, thumb.top() - 3.0 * i), pos2(thumb.right() - radius - 6.0 * i, thumb.top() - 3.0 * i + 2.0));
+            ui.painter().rect_filled(edge, 1.0, theme::with_alpha(theme::text(), a));
+        }
+        let g = ui.painter().layout_no_wrap(crate::tr!("mix").to_owned(), theme::semibold(12.0), Color32::WHITE);
+        let chip = Rect::from_min_size(thumb.max - g.size() - vec2(36.0, 14.0), g.size() + vec2(28.0, 4.0));
+        ui.painter().rect_filled(chip, 4.0, theme::shade(0.8));
+        widgets::icon_at(ui, pos2(chip.left() + 12.0, chip.center().y), icon::MIX, 13.0, Color32::WHITE);
+        ui.painter().galley(chip.min + vec2(22.0, 2.0), g, Color32::WHITE);
+        return widgets::focus_ring(ui, resp, thumb, radius);
     }
     if let Some(part) = super::next::watched(&v.id) {
         // As far as it's been watched, clear of the round corners.

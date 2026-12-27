@@ -26,7 +26,11 @@ use super::Place;
 /// On a Mac a video without a picture has something wrong with it.
 pub const BLIND: bool = false;
 
-/// How much of the video is loaded ahead, seconds.
+/// How many players may wait beside the one that plays (`Player::get_ready`).
+pub const SPARE: usize = 2;
+
+/// How much of the video is loaded ahead, seconds; and of one that only may be played.
+const BRIEF: f64 = 6.0;
 const AHEAD: f64 = 30.0;
 
 /// An address that is no address: the player asks [`Giver`] for what's there.
@@ -192,6 +196,23 @@ impl Engine {
     pub fn play(&self) {
         // What `play` does, at another speed.
         unsafe { self.player.setRate(self.speed.get()) }
+    }
+
+    /// One that waits to be played loads only its start; `false`: it's played now.
+    pub fn brief(&self, on: bool) {
+        if let Some(item) = unsafe { self.player.currentItem() } {
+            unsafe { item.setPreferredForwardBufferDuration(if on { BRIEF } else { AHEAD }) };
+        }
+    }
+
+    /// Starts with what's there, rather than wait until it's sure not to stop again. Whether it
+    /// did.
+    pub fn hurry(&self) -> bool {
+        let may = self.ready() && self.waiting() && self.loaded_to() - self.position() > 0.8;
+        if may {
+            unsafe { self.player.playImmediatelyAtRate(self.speed.get()) }
+        }
+        may
     }
 
     pub fn pause(&self) {

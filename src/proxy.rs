@@ -181,7 +181,7 @@ pub const CONNECT: Duration = Duration::from_secs(15);
 /// How long the client for YouTube waits.
 fn waits(b: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
     b.connect_timeout(CONNECT)
-        .pool_idle_timeout(Duration::from_secs(30))
+        .pool_idle_timeout(Duration::from_secs(110))
         // A server that stops sending mid-response.
         .read_timeout(Duration::from_secs(30))
 }

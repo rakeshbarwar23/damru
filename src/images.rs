@@ -38,6 +38,20 @@ fn is_http(uri: &str) -> bool {
 /// answer that never ends would take of memory.
 const MAX_IMAGE_BYTES: usize = 16 * 1024 * 1024;
 
+/// Behind a picture's address: it's wanted as a card's size. YouTube has upright ones only as
+/// 1080 by 1920, and each would take 8 MB as a texture.
+pub const SMALL: &str = "#small";
+const SMALL_SIZE: (u32, u32) = (360, 640);
+
+/// `bytes` no larger than a card's picture.
+fn shrunk(bytes: &[u8]) -> Option<Vec<u8>> {
+    let whole = image::load_from_memory(bytes).ok()?;
+    let small = if whole.width() > SMALL_SIZE.0 { whole.thumbnail(SMALL_SIZE.0, SMALL_SIZE.1.max(SMALL_SIZE.0)) } else { whole };
+    let mut out = Vec::new();
+    small.to_rgb8().write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 86)).ok()?;
+    Some(out)
+}
+
 /// The picture at `uri` and its type, read no further than `max` bytes.
 async fn fetch(http: &reqwest::Client, uri: &str, max: usize) -> Result<(Vec<u8>, Option<String>), String> {
     let mut resp = http.get(uri).send().await.map_err(|e| e.to_string())?;
@@ -167,7 +181,10 @@ impl BytesLoader for HttpImages {
             }
             let res = async {
                 let _turn = turns.acquire().await;
-                fetch(&http, &uri, MAX_IMAGE_BYTES).await
+                let Some(whole) = uri.strip_suffix(SMALL) else { return fetch(&http, &uri, MAX_IMAGE_BYTES).await };
+                let (bytes, _) = fetch(&http, whole, MAX_IMAGE_BYTES).await?;
+                let small = tokio::task::spawn_blocking(move || shrunk(&bytes)).await.ok().flatten();
+                Ok((small.ok_or("not a picture")?, Some("image/jpeg".to_owned())))
             }
             .await;
             let entry = match res {
@@ -211,7 +228,7 @@ impl BytesLoader for HttpImages {
 }
 
 /// GPU memory the thumbnails may keep before the least recently drawn are dropped.
-const TEXTURE_BUDGET: usize = 64 * 1024 * 1024;
+const TEXTURE_BUDGET: usize = 96 * 1024 * 1024;
 /// A big picture (now playing's cover, a banner: 3.5 MB at 960 px) not drawn for this
 /// long is dropped even under the budget: one per video played would otherwise pile up
 /// until it. It comes back from the disk cache when it's next shown.
@@ -345,6 +362,18 @@ impl TextureLoader for Textures {
 
     fn byte_size(&self) -> usize {
         self.state.lock().unwrap().total_bytes
+    }
+}
+
+#[cfg(test)]
+mod small_tests {
+    #[test]
+    fn a_large_picture_becomes_a_cards() {
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(1080, 1920).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let small = image::load_from_memory(&super::shrunk(png.get_ref()).unwrap()).unwrap();
+        assert_eq!((small.width(), small.height()), (360, 640));
+        assert!(super::shrunk(b"no picture").is_none());
     }
 }
 

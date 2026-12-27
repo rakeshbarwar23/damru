@@ -6,7 +6,7 @@ A small desktop app for watching YouTube videos on Mac and Windows, written in R
 
 **Independent and unofficial.** Damru is not made, endorsed or supported by YouTube or Google. See the [notice](https://rakeshbarwar23.github.io/damru/notice.html).
 
-**[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.2.0](https://rakeshbarwar23.github.io/damru/)**
+**[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.3.1](https://rakeshbarwar23.github.io/damru/)**
 
 ![Damru playing NASA's Artemis II animation in 4K](docs/screenshot.jpg)
 
@@ -14,9 +14,9 @@ A small desktop app for watching YouTube videos on Mac and Windows, written in R
 
 | File | For |
 | --- | --- |
-| [`Damru-0.2.0.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.2.0.dmg) | Macs with Apple silicon (M1 and later) |
-| [`Damru-0.2.0-intel.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.2.0-intel.dmg) | Intel Macs. It holds both kinds, so it opens on Apple silicon too |
-| [`Damru-0.2.0-windows.zip`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.2.0-windows.zip) | Windows, 64-bit |
+| [`Damru-0.3.1.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.3.1.dmg) | Macs with Apple silicon (M1 and later) |
+| [`Damru-0.3.1-intel.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.3.1-intel.dmg) | Intel Macs. It holds both kinds, so it opens on Apple silicon too |
+| [`Damru-0.3.1-windows.zip`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.3.1-windows.zip) | Windows, 64-bit |
 
 Damru is built and used on an Apple silicon Mac. The Intel and Windows builds are new and have had little testing. If something breaks there, please [open an issue](https://github.com/rakeshbarwar23/damru/issues).
 
@@ -28,6 +28,8 @@ Damru is built and used on an Apple silicon Mac. The Intel and Windows builds ar
 ## What it does
 
 - Search, channels, subscriptions, history, likes, playlists and Watch later. Use it signed out with everything kept on your computer, or sign in with one or more Google accounts.
+- Shorts on a page of their own: pick one from the feed, then move up and down between them, with the comments beside the video. You can also hide Shorts.
+- Mixes made for you, topic chips on Home such as New to you, and a page for the charts and Hyped.
 - Chapters on the seek bar with previews, subtitles, speed from 0.2 to 4x, loop, sleep timer, ambient mode, and a queue.
 - The video stays in a corner while you browse, or pops out in a window of its own.
 - [SponsorBlock](https://sponsor.ajay.app) skipping. It is asked with part of a scrambled video id, so it isn't told what you watch.
@@ -42,7 +44,7 @@ You need [Rust](https://rustup.rs).
 
     cargo run --release    # try it
     sh make-app.sh         # Mac: put it in ~/Applications
-    sh make-dmg.sh         # Mac: a disk image for Apple silicon and Intel
+    sh make-dmg.sh         # Mac: disk images for Apple silicon and Intel
     sh make-windows.sh     # Windows, built on a Mac or Linux with mingw-w64
 
 The code runs on Linux too, for tests: there a clock stands in for the video player.

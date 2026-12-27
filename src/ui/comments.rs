@@ -45,6 +45,13 @@ pub(super) struct Talk {
     unfolded: bool,
 }
 
+impl Talk {
+    /// How many there are, once they've said.
+    pub(super) fn count(&self) -> &str {
+        &self.count
+    }
+}
+
 impl List {
     fn take(&mut self, part: Part) {
         for c in part.list {

@@ -2,6 +2,7 @@
 //! its channel, woken for it.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -38,6 +39,12 @@ pub enum Req {
     List { page: Page, more: Option<String>, whose: Option<browse::Channel>, ask: u64 },
     /// `id` may be played next: its stream is got ready. Nothing answers.
     Warm { id: String },
+    /// `id`'s stream, for the player to load before it's asked for: the next Short all but surely is.
+    Ahead { id: String },
+    /// What these Shorts are called.
+    Names { ids: Vec<String> },
+    /// Some of the mix `id`, around `video`.
+    Mix { id: String, video: String },
     /// What the video can be saved as.
     Offers { id: String },
     Account(AskAccount),
@@ -87,6 +94,11 @@ pub enum SaidAccount {
 }
 
 pub enum Resp {
+    Ahead { id: String, found: Option<Box<yt::Stream>> },
+    /// By id: the title, and whose it is.
+    Names(Vec<(String, String, String)>),
+    /// Its name and what's in it, asked for around `video`.
+    Mix { id: String, video: String, found: Result<(String, Vec<crate::model::Video>), String> },
     Offers { id: String, found: Result<Vec<crate::downloads::Offer>, String> },
     Account(SaidAccount),
     Video { ask: u64, found: Result<yt::Stream, String> },
@@ -112,6 +124,8 @@ pub struct Backend {
     session: Session,
     ready: Arc<Mutex<Vec<Ready>>>,
     care: Arc<Mutex<Care>>,
+    /// The account's own feed of Shorts can't be had.
+    shorts_plain: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// So YouTube isn't asked for more than it puts up with.
@@ -163,7 +177,7 @@ impl Backend {
             log::warn!("proxy relay: {e:#}");
         }
         let session = Session::new(&data_dir);
-        Ok(Self { rt: Arc::new(rt), tx, wake, data_dir, visitor: Default::default(), session, ready: Default::default(), care: Default::default() })
+        Ok(Self { rt: Arc::new(rt), tx, wake, data_dir, visitor: Default::default(), session, ready: Default::default(), care: Default::default(), shorts_plain: Default::default() })
     }
 
     pub fn data_dir(&self) -> &Path {
@@ -227,7 +241,7 @@ impl Backend {
                     use futures_util::StreamExt as _;
                     let http = &b.http();
                     let each = ids.into_iter().map(|id| async move {
-                        let found = browse::channel(http, &id, None, None).await.map_err(|e| said("feed", &e));
+                        let found = browse::channel(http, &id, false, None, None).await.map_err(|e| said("feed", &e));
                         (id, found)
                     });
                     Resp::Feed { all, found: futures_util::stream::iter(each).buffer_unordered(FEED_AT_ONCE).collect().await }
@@ -238,13 +252,54 @@ impl Backend {
                         Page::Search(q) => browse::search(&http, q, more.as_deref()).await,
                         Page::Shelf(shelf) => b.session.shelf(&http, *shelf, more.as_deref()).await,
                         Page::Online(id) => b.session.playlist(&http, id, more.as_deref()).await,
-                        Page::Channel(key) => browse::channel(&http, key, more.as_deref(), whose.as_ref()).await,
+                        Page::Channel(key) => browse::channel(&http, key, false, more.as_deref(), whose.as_ref()).await,
+                        Page::ChannelShorts(key) => browse::channel(&http, key, true, more.as_deref(), whose.as_ref()).await,
+                        Page::Topic(_, token) => b.session.topic(&http, more.as_deref().unwrap_or(token)).await,
+                        Page::Charts { hyped } => browse::charts(&http, *hyped).await,
+                        Page::Chart { id, .. } => browse::playlist(&http, id, more.as_deref()).await,
+                        Page::Shorts => {
+                            // Once refused, it isn't tried before each part: that doubles the wait.
+                            let mine = if b.session.on() && !b.shorts_plain.load(Relaxed) { b.session.shorts(&http, more.as_deref()).await.map_err(|e| log::warn!("shorts, signed in: {e:#}")).ok() } else { None };
+                            match mine.filter(|l| !l.shorts.is_empty()) {
+                                Some(l) => Ok(l),
+                                None => {
+                                    b.shorts_plain.store(b.session.on(), Relaxed);
+                                    browse::shorts(&http, more.as_deref()).await
+                                }
+                            }
+                        }
                         _ => Ok(Default::default()),
                     };
                     if turn == b.session.turn() && found.as_ref().is_err_and(|e| e.is::<crate::account::Expired>()) {
                         let _ = b.tx.send(Resp::Account(SaidAccount::Expired));
                     }
                     Resp::List { page, ask, found: found.map_err(|e| said("list", &e)) }
+                }
+                Req::Ahead { id } => {
+                    // Asked for a moment early, not one more; but not after a refusal.
+                    if b.care.lock().unwrap().quiet(Instant::now(), QUIET) {
+                        return;
+                    }
+                    let found = b.video(&id).await.map_err(|e| log::debug!("not got ready: {e:#}")).ok().map(Box::new);
+                    Resp::Ahead { id, found }
+                }
+                Req::Names { ids } => {
+                    use futures_util::StreamExt as _;
+                    let http = &b.http();
+                    let each = ids.into_iter().map(|id| async move {
+                        let (title, whose) = browse::name(http, &id).await.map_err(|e| log::debug!("name: {e:#}")).ok()?;
+                        Some((id, title, whose))
+                    });
+                    Resp::Names(futures_util::stream::iter(each).buffer_unordered(FEED_AT_ONCE).filter_map(async |n| n).collect().await)
+                }
+                Req::Mix { id, video } => {
+                    let http = b.http();
+                    let mine = if b.session.on() { b.session.mix(&http, &id, &video).await.map_err(|e| log::warn!("mix, signed in: {e:#}")).ok() } else { None };
+                    let found = match mine.filter(|(_, v)| !v.is_empty()) {
+                        Some(m) => Ok(m),
+                        None => browse::mix(&http, &id, &video).await.map_err(|e| said("mix", &e)),
+                    };
+                    Resp::Mix { id, video, found }
                 }
                 Req::Offers { id } => {
                     let found = b.offers(&id).await.map_err(|e| said("download", &e));

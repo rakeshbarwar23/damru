@@ -140,6 +140,8 @@ fn parse(id: &str, resp: &Value) -> anyhow::Result<Stream> {
             thumbs,
             live: d["isLive"].as_bool().unwrap_or(false),
             info: String::new(),
+            short: false,
+            mix: None,
         },
         hls: hls.to_owned(),
         tracks: crate::extras::tracks(resp),

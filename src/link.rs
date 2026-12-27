@@ -3,6 +3,8 @@
 #[derive(Clone, Debug, PartialEq)]
 pub enum Link {
     /// A video; `start`: the seconds in it starts at.
+    /// One of the upright, short ones.
+    Short(String),
     Video { id: String, start: Option<u32> },
     /// A channel's page, by its id or its "@handle".
     Channel(String),
@@ -41,7 +43,8 @@ fn parse_one(word: &str) -> Option<Link> {
     match (host, first) {
         ("youtu.be", id) => video(id, start),
         ("youtube.com" | "music.youtube.com", "watch") => video(param("v")?, start),
-        ("youtube.com" | "music.youtube.com" | "youtube-nocookie.com", "shorts" | "live" | "embed") => video(second, start),
+        ("youtube.com" | "music.youtube.com" | "youtube-nocookie.com", "live" | "embed") => video(second, start),
+        ("youtube.com", "shorts") => (second.len() == 11 && is_id(second)).then(|| Link::Short(second.to_owned())),
         ("youtube.com", "channel") => (second.starts_with("UC") && is_id(second)).then(|| Link::Channel(second.to_owned())),
         ("youtube.com", at) if at.len() > 1 && at.strip_prefix('@').is_some_and(|h| h.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.%".contains(&b))) => Some(Link::Channel(at.to_owned())),
         _ => None,
@@ -83,7 +86,6 @@ mod tests {
             "http://youtube.com/watch?v=aqz-KE-bpKQ&t=",
             "HTTPS://M.YouTube.com/watch?v=aqz-KE-bpKQ&list=PLabc",
             "youtu.be/aqz-KE-bpKQ?si=abc",
-            "https://www.youtube.com/shorts/aqz-KE-bpKQ",
             "https://youtube.com/live/aqz-KE-bpKQ?feature=share",
             "  <https://youtu.be/aqz-KE-bpKQ>\n",
             "watch this: https://youtu.be/aqz-KE-bpKQ, it's good",
@@ -118,5 +120,13 @@ mod tests {
         for text in ["", "big buck bunny", "https://example.com/watch?v=aqz-KE-bpKQ", "https://youtube.com.evil.example/watch?v=aqz-KE-bpKQ", "https://youtu.be/short", "https://www.youtube.com/feed/history"] {
             assert_eq!(parse(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn a_shorts_link_is_told_apart() {
+        for url in ["https://www.youtube.com/shorts/aqz-KE-bpKQ", "youtube.com/shorts/aqz-KE-bpKQ?feature=share"] {
+            assert_eq!(parse(url), Some(Link::Short("aqz-KE-bpKQ".into())), "{url}");
+        }
+        assert_eq!(parse("https://www.youtube.com/shorts/"), None);
     }
 }

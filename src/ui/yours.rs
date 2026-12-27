@@ -210,7 +210,7 @@ pub(super) fn follow_chip(app: &mut App, ui: &mut Ui, right: egui::Pos2, c: &Cha
 }
 
 /// A heading, and at its right `more` to click, if there's any: whether it was.
-fn heading(ui: &mut Ui, title: &str, more: Option<&str>) -> bool {
+pub(super) fn heading(ui: &mut Ui, title: &str, more: Option<&str>) -> bool {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::hover());
     let mut room = r.width();
     let mut clicked = false;
@@ -283,7 +283,7 @@ pub(super) fn home(app: &mut App, ui: &mut Ui) {
     if app.account.on() {
         let again = again_button(ui, right, false);
         ui.add_space(18.0);
-        return super::account::shelf(app, ui, &Page::Shelf(Shelf::ForYou), again, None);
+        return super::mix::for_you(app, ui, again);
     }
     let follows = !app.library.follows.is_empty();
     if follows {
@@ -314,7 +314,7 @@ pub(super) fn home(app: &mut App, ui: &mut Ui) {
         }
         // One row of them, or two with nothing under it.
         let n = videos::columns(ui.available_width()) * if follows { 1 } else { 2 };
-        pick = videos::grid(ui, app.library.history.iter().take(n).map(|s| &s.video), "home-recent", true, None);
+        pick = videos::grid(ui, app.library.history.iter().map(|s| &s.video).filter(|v| !v.short).take(n), "home-recent", true, None);
         ui.add_space(30.0);
     }
     if !follows {

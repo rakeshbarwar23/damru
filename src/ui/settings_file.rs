@@ -20,7 +20,7 @@ pub const MAX_BYTES: u64 = 1 << 20;
 /// The preferences a settings file holds, by their key in the app's saved settings.
 pub const KEYS: &[&str] = &[
     // Playback
-    "log_volume", "volume_step", "keep_screen_on",
+    "log_volume", "volume_step", "keep_screen_on", "shorts", "shorts_auto",
     // Look
     "language", "appearance", "custom_accent", "theme", "font", "accent_controls", "anim_bg", "bg_speed", "bg_brightness",
     "anim_speed", "flat_bg", "flat_color", "glass_on", "high_refresh", "smooth_scroll", "rubber_band",

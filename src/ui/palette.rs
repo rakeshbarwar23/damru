@@ -171,6 +171,11 @@ fn entries(app: &App) -> Vec<Entry> {
     let mut out = Vec::new();
     let mut add = |group, cmd, label: &str, detail, glyph| out.push(Entry { cmd, group, label: label.to_owned(), detail, glyph });
     add(Group::Pages, Command::Go(Page::Home), crate::tr!("settings-home"), "", icon::HOUSE);
+    if app.shorts.show {
+        add(Group::Pages, Command::Go(Page::Shorts), crate::tr!("shorts"), "", icon::SHORTS);
+    }
+    add(Group::Pages, Command::Go(Page::Charts { hyped: false }), crate::tr!("charts"), "", icon::CHARTS);
+    add(Group::Pages, Command::Go(Page::Charts { hyped: true }), crate::tr!("charts-hyped"), crate::tr!("charts"), icon::CHARTS);
     add(Group::Pages, Command::Go(Page::Following), crate::tr!("following"), "", icon::USERS);
     add(Group::Pages, Command::Go(Page::History), crate::tr!("history"), "", icon::HISTORY);
     add(Group::Pages, Command::Go(Page::Liked), crate::tr!("liked"), "", icon::THUMBS_UP);

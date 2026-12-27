@@ -824,10 +824,6 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
     }
     super::controls::captions(app, ui, r, 0.0);
     super::controls::flashed(app, ui, r);
-    // The wheel over it sets the volume, unless two fingers send it to a corner.
-    if !app.mini.swipe_to_corner && !egui::Popup::is_any_open(ui.ctx()) {
-        app.volume_wheel.cover(ui, r, false);
-    }
 
     // Leave the title the full row until the window controls appear.
     let scope = ui.scope_id();

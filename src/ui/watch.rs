@@ -47,7 +47,7 @@ fn fitted(room: Rect) -> Rect {
 }
 
 /// The video's view is under what's drawn here.
-fn under() -> bool {
+pub(super) fn under() -> bool {
     shader::can_cut()
 }
 
@@ -65,6 +65,10 @@ pub(super) fn overlay(app: &mut App, ctx: &egui::Context, np: f32, now: f64) {
         // Takes the pointer from the pages under it.
         ui.allocate_rect(screen, Sense::click_and_drag());
         backdrop(app, ui, screen, sheet);
+        if app.shorts.on {
+            super::shorts::view(app, ui, sheet, np, now);
+            return;
+        }
         if app.fullscreen {
             stage(app, ui, sheet, np, now);
             return;
@@ -157,7 +161,7 @@ fn top_of(column: Rect) -> Rect {
 }
 
 /// `add` in `rect`, scrolling, from its top again with each video. Also how far it's scrolled.
-fn scrolled<R>(ui: &mut Ui, rect: Rect, key: &str, add: impl FnOnce(&mut Ui) -> R) -> (R, f32) {
+pub(super) fn scrolled<R>(ui: &mut Ui, rect: Rect, key: &str, add: impl FnOnce(&mut Ui) -> R) -> (R, f32) {
     let mut child = ui.new_child(egui::UiBuilder::new().id_salt(key).max_rect(rect));
     child.set_clip_rect(rect.expand2(vec2(4.0, 0.0)).intersect(ui.clip_rect()));
     let out = egui::ScrollArea::vertical()
@@ -388,6 +392,7 @@ fn up_next(app: &mut App, ui: &mut Ui) -> Option<Pick> {
         }
         ui.add_space(10.0);
     }
+    pick = super::mix::list(app, ui).or(pick);
     let Some(Ok(d)) = &app.details else { return pick };
     if d.related.is_empty() {
         return pick;
@@ -395,7 +400,7 @@ fn up_next(app: &mut App, ui: &mut Ui) -> Option<Pick> {
     ui.label(RichText::new(crate::tr!("video-related")).font(theme::bold(17.0)).color(theme::text()));
     ui.add_space(12.0);
     for v in &d.related {
-        pick = ui.push_id(&v.id, |ui| videos::row(ui, v)).inner.or(pick);
+        pick = ui.push_id((&v.id, &v.mix), |ui| videos::row(ui, v)).inner.or(pick);
         ui.add_space(12.0);
     }
     pick
@@ -406,7 +411,7 @@ fn up_next(app: &mut App, ui: &mut Ui) -> Option<Pick> {
 fn backdrop(app: &App, ui: &Ui, screen: Rect, sheet: Rect) {
     let p = ui.painter().with_clip_rect(sheet.intersect(screen));
     p.rect_filled(sheet, 0.0, if app.fullscreen { Color32::BLACK } else { app.look().solid() });
-    if app.fullscreen || app.flat_bg {
+    if app.fullscreen || app.flat_bg || app.shorts.on {
         return;
     }
     if let Some(bg) = &app.bg {
@@ -419,7 +424,7 @@ fn backdrop(app: &App, ui: &Ui, screen: Rect, sheet: Rect) {
 const MARK_GAP: f32 = 18.0;
 
 /// The app's mark, which brings the sidebar.
-fn header(app: &mut App, ui: &mut Ui, sheet: Rect) {
+pub(super) fn header(app: &mut App, ui: &mut Ui, sheet: Rect) {
     let row = Rect::from_min_size(sheet.min, vec2(sheet.width(), titlebar::HEIGHT));
     titlebar::drag_area(ui, row, "watch");
     let past = titlebar::left_gap(ui.ctx(), row.shrink2(vec2(18.0, 0.0)), 0.0);
@@ -461,7 +466,6 @@ fn full_header(app: &mut App, ui: &mut Ui, picture: Rect) {
 /// The picture and what's on it: a click plays or pauses, two go full screen.
 fn stage(app: &mut App, ui: &mut Ui, at: Rect, np: f32, now: f64) {
     let resp = ui.interact(at, ui.scope_id().with("stage"), Sense::click());
-    app.volume_wheel.cover(ui, at, false);
     // An open menu's: the click that closes it does nothing else.
     let (open, id) = (egui::Popup::is_any_open(ui.ctx()), ui.scope_id().with("menu-was"));
     let menu = ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(id), open));
@@ -512,7 +516,9 @@ pub(super) fn picture(app: &mut App, ui: &mut Ui, picture: Rect, radius: f32, st
         return;
     }
     ui.painter().rect_filled(picture, radius, Color32::BLACK);
-    if let Some(v) = app.video.as_ref().filter(|v| !v.thumbs.is_empty()) {
+    if let Some(v) = app.video.as_ref().filter(|v| v.short) {
+        super::shorts::cover(ui, super::shorts::upright(picture), &v.id, radius);
+    } else if let Some(v) = app.video.as_ref().filter(|v| !v.thumbs.is_empty()) {
         widgets::paint_thumb(ui, fitted(picture), &v.thumbs, radius, (picture.width() * ui.ctx().pixels_per_point()) as u32);
     }
     if let Some(why) = &app.video_error {
@@ -533,7 +539,7 @@ pub(super) fn picture(app: &mut App, ui: &mut Ui, picture: Rect, radius: f32, st
 }
 
 /// A turning arc over the picture while it waits for the network.
-fn waiting(app: &App, ui: &Ui, picture: Rect, radius: f32, now: f64) {
+pub(super) fn waiting(app: &App, ui: &Ui, picture: Rect, radius: f32, now: f64) {
     if !app.buffering() {
         return;
     }

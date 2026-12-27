@@ -196,6 +196,13 @@ impl App {
             self.wheel.stop();
             self.swiped(ctx, did);
         }
+        // Up and down goes through the Shorts, but over their comments.
+        if self.watching && self.shorts.on && !taken && !self.drawer.over(at) && !self.shorts.reads(at)
+            && let Some(on) = self.shorts.wheel(&mut raw.events, time)
+        {
+            self.short_step(on);
+            ctx.request_repaint();
+        }
     }
 
     fn swiped(&mut self, ctx: &egui::Context, did: Did) {

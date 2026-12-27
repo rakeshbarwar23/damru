@@ -56,20 +56,32 @@ impl App {
     pub(super) fn open_link(&mut self, link: Link) {
         match link {
             Link::Video { id, start } => self.play(Video { id, ..Default::default() }, start),
+            Link::Short(id) => self.play(Video { thumbs: crate::browse::thumbs(&id), id, short: true, ..Default::default() }, None),
             Link::Channel(key) => self.go(super::Page::Channel(key)),
         }
     }
 
     /// Plays `video` from `start`, in place of what plays. Its details come with the answer.
-    pub(super) fn play(&mut self, video: Video, start: Option<u32>) {
+    pub(super) fn play(&mut self, mut video: Video, start: Option<u32>) {
+        self.mix_for(&mut video);
         if let Some(last) = self.viewing_over() {
             self.backend.request(Req::Account(last));
         }
-        self.player.stop();
+        let short = |v: &Video| v.short && v.id != video.id;
+        if video.short && self.video.as_ref().is_some_and(short) {
+            self.player.put_aside();
+        } else {
+            self.player.stop();
+        }
+        if !video.short {
+            self.player.clear_aside();
+        }
+        self.player.set_hurried(video.short);
         // Again after an error, it's the same one.
         if self.current_id() != Some(video.id.as_str()) {
             self.gone_by();
         }
+        self.shorts_for(&video);
         self.queue.retain(|q| q.id != video.id);
         self.along = Default::default();
         self.corner_shut = false;
@@ -85,9 +97,13 @@ impl App {
         self.description_open = false;
         self.qualities.clear();
         self.limit_quality();
-        self.backend.request(Req::Video { id: video.id.clone(), ask: self.asks });
         self.ask_details(&video.id);
+        let id = video.id.clone();
         self.video = Some(video);
+        match self.shorts.stream(&id) {
+            Some(s) => self.on_video(self.asks, Ok(s)),
+            None => self.backend.request(Req::Video { id, ask: self.asks }),
+        }
         self.watching = true;
         self.settings_open = false;
     }
@@ -127,6 +143,9 @@ impl App {
                 }
                 Resp::Account(said) => self.on_account(said),
                 Resp::Offers { id, found } => self.saving.on_offers(&id, found),
+                Resp::Ahead { id, found } => self.on_ahead(&id, found),
+                Resp::Names(found) => self.on_names(found),
+                Resp::Mix { id, video, found } => self.on_mix(&id, &video, found),
                 Resp::Colours { url, found } => self.glow.on_colours(url, found),
                 Resp::Feed { all, found } => self.on_feed(all, found),
                 Resp::List { page, ask, found } => self.on_list(&page, ask, found),
@@ -146,6 +165,7 @@ impl App {
             log::warn!("player: {e}");
             self.video_error = Some(e);
         }
+        self.load_next(frame);
         self.player.tick();
         if let Err(e) = self.player.refresh(frame) {
             log::warn!("player: {e}");
@@ -199,7 +219,7 @@ impl App {
                 self.go_along(&stream);
                 let mut video = stream.video.clone();
                 // Its views and age, which only lists say.
-                video.info = self.video.take().map(|v| v.info).unwrap_or_default();
+                (video.info, video.short) = self.video.take().map(|v| (v.info, v.short)).unwrap_or_default();
                 self.show_video(video);
                 self.found = Some((stream, start));
             }
@@ -221,8 +241,10 @@ impl App {
 
     /// Has the player keep to the quality wanted, of those the video comes in.
     pub(super) fn limit_quality(&mut self) {
-        self.player.set_wanted(self.quality, false);
-        self.player.set_most(most(self.quality, &self.qualities));
+        // Shorts aren't made in more; and one starts small, to start at once.
+        self.player.set_wanted(if self.shorts.on { self.quality.min(1080) } else { self.quality }, false);
+        let small = (self.shorts.on && !self.shorts.whole).then_some(crate::player::SMALL);
+        self.player.set_most(small.or_else(|| most(self.quality, &self.qualities)));
     }
 
     /// `video`'s details, now they're known: in the media controls, the background and the history.
@@ -235,8 +257,12 @@ impl App {
             self.fetch_media_cover(video.id.clone(), url);
         }
         self.library.saw(video.clone(), crate::library::now());
+        // Its view has no background to colour, and the next comes in a moment.
+        let art = !video.short;
         self.video = Some(video);
-        self.request_art();
+        if art {
+            self.request_art();
+        }
     }
 
     /// Fetch the video's thumbnail for the background and accent, once.
@@ -254,7 +280,7 @@ impl App {
         self.set_playing(!(self.playing() || self.player.waiting()));
     }
 
-    fn set_playing(&mut self, on: bool) {
+    pub(super) fn set_playing(&mut self, on: bool) {
         if !on {
             self.player.pause();
         } else if self.player.loaded() {

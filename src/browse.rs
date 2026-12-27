@@ -3,17 +3,20 @@
 //!
 //! The reading of its answers follows Linen's (crates/core/src/yt.rs, GPL-3.0-or-later).
 //! YouTube changes them now and then, so shapes that aren't known are skipped rather than
-//! failing the whole page. Shorts are left out.
+//! failing the whole page. Shorts are kept apart from the other videos.
 
 use std::collections::HashSet;
 
 use serde_json::{Value, json};
 
+use crate::account::Playlist;
 use crate::model::{Thumb, Video};
 use crate::yt::post;
 
 /// The "Videos" tab of a channel's page.
 const TAB_VIDEOS: &str = "EgZ2aWRlb3PyBgQKAjoA";
+/// And its "Shorts" tab.
+const TAB_SHORTS: &str = "EgZzaG9ydHPyBgUKA5oBAA==";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Channel {
@@ -24,12 +27,20 @@ pub struct Channel {
     /// As YouTube puts it: "@Blender · 1.26M subscribers · 1.5K videos".
     pub meta: String,
     pub about: String,
+    /// It has a "Shorts" tab.
+    pub shorts: bool,
 }
 
 /// Some of a list; `more` asks for the next part.
 #[derive(Clone, Debug, Default)]
 pub struct Listing {
     pub videos: Vec<Video>,
+    pub shorts: Vec<Video>,
+    /// Topics it can be narrowed to, and what asks for each.
+    pub topics: Vec<(String, String)>,
+    /// Rows of videos with a name, and of charts.
+    pub shelves: Vec<(String, Vec<Video>)>,
+    pub charts: Vec<(String, Vec<Playlist>)>,
     pub channels: Vec<Channel>,
     pub more: Option<String>,
     /// On a channel's own page, whose it is.
@@ -78,8 +89,8 @@ pub async fn search(http: &reqwest::Client, query: &str, more: Option<&str>) -> 
     Ok(listing(&post(http, "search", &body(ask)).await?, None))
 }
 
-/// A channel's videos, the newest first. `key`: its id, or its "@handle".
-pub async fn channel(http: &reqwest::Client, key: &str, more: Option<&str>, known: Option<&Channel>) -> anyhow::Result<Listing> {
+/// A channel's videos, or its Shorts, the newest first. `key`: its id, or its "@handle".
+pub async fn channel(http: &reqwest::Client, key: &str, shorts: bool, more: Option<&str>, known: Option<&Channel>) -> anyhow::Result<Listing> {
     if let Some(c) = more {
         return Ok(listing(&post(http, "browse", &body(json!({"continuation": c}))).await?, known));
     }
@@ -89,11 +100,137 @@ pub async fn channel(http: &reqwest::Client, key: &str, more: Option<&str>, know
     } else {
         key.to_owned()
     };
-    let answer = post(http, "browse", &body(json!({"browseId": id, "params": TAB_VIDEOS}))).await?;
+    let answer = post(http, "browse", &body(json!({"browseId": id, "params": if shorts { TAB_SHORTS } else { TAB_VIDEOS }}))).await?;
     let whose = channel_info(&answer, &id);
     let mut found = listing(&answer, Some(&whose));
     found.channel = Some(whose);
     Ok(found)
+}
+
+/// The page of YouTube's charts, and the tab of it with the music's.
+const CHARTS: &str = "FEhype_leaderboard";
+const TAB_MUSIC: &str = "charts_tab";
+
+/// YouTube's charts for the country the connection is in: the music's, or (`hyped`) the videos of
+/// small channels their viewers have hyped.
+pub async fn charts(http: &reqwest::Client, hyped: bool) -> anyhow::Result<Listing> {
+    let here = |ask: Value| {
+        let mut ask = body(ask);
+        // Without a country YouTube goes by where it's asked from.
+        ask["context"]["client"].as_object_mut().expect("just made").remove("gl");
+        ask
+    };
+    let first = post(http, "browse", &here(json!({"browseId": CHARTS}))).await?;
+    if hyped {
+        return Ok(read_charts(&first));
+    }
+    let tabs = find(&first, "tabRenderer");
+    let Some(tab) = tabs.iter().find(|t| t["tabIdentifier"] == TAB_MUSIC) else { return Ok(Listing::default()) };
+    if tab["selected"] == true {
+        return Ok(read_charts(&first));
+    }
+    Ok(read_charts(&post(http, "browse", &here(json!({"browseId": CHARTS, "params": tab["endpoint"]["browseEndpoint"]["params"]}))).await?))
+}
+
+fn read_charts(answer: &Value) -> Listing {
+    let mut out = Listing::default();
+    for s in find(answer, "shelfRenderer") {
+        let name = text(&s["title"]);
+        let charts = crate::account::read_playlists(&s["content"]);
+        if !charts.is_empty() {
+            out.charts.push((name, charts));
+            continue;
+        }
+        let videos = listing(&s["content"], None).videos;
+        if !videos.is_empty() {
+            out.shelves.push((name, videos));
+        }
+    }
+    out
+}
+
+/// A public playlist's videos.
+pub async fn playlist(http: &reqwest::Client, id: &str, more: Option<&str>) -> anyhow::Result<Listing> {
+    let ask = more.map_or_else(|| json!({"browseId": format!("VL{id}")}), |c| json!({"continuation": c}));
+    Ok(listing(&post(http, "browse", &body(ask)).await?, None))
+}
+
+/// Some of the mix `id`, around `video`: its name, and what's in it.
+pub async fn mix(http: &reqwest::Client, id: &str, video: &str) -> anyhow::Result<(String, Vec<Video>)> {
+    read_mix(&post(http, "next", &body(json!({"videoId": video, "playlistId": id}))).await?)
+}
+
+pub fn read_mix(answer: &Value) -> anyhow::Result<(String, Vec<Video>)> {
+    let list = find(answer, "playlist").into_iter().find_map(|p| Some(&p["playlist"]).filter(|p| p["contents"].is_array())).ok_or_else(|| anyhow::anyhow!("{}", crate::tr!("mix-none")))?;
+    let videos = find(&list["contents"], "playlistPanelVideoRenderer").into_iter().filter_map(|v| video(v, None)).collect();
+    let name = list["title"].as_str().map_or_else(|| text(&list["title"]), str::to_owned);
+    Ok((name, videos))
+}
+
+/// Shorts one after another, as YouTube picks them with no account: the start, or the part `more`
+/// asks for.
+pub async fn shorts(http: &reqwest::Client, more: Option<&str>) -> anyhow::Result<Listing> {
+    let (first, token) = match more {
+        Some(m) => (None, m.to_owned()),
+        None => read_first_short(&post(http, "reel/reel_item_watch", &body(first_short())).await?)?,
+    };
+    Ok(read_shorts(first, &post(http, "reel/reel_watch_sequence", &body(json!({"sequenceParams": token}))).await?))
+}
+
+/// What the Short `id` is called and whose it is, which the feed doesn't say: from what YouTube
+/// gives sites that link to a video.
+pub async fn name(http: &reqwest::Client, id: &str) -> anyhow::Result<(String, String)> {
+    let url = url::Url::parse_with_params(&format!("{}/oembed", crate::yt::host("https://www.youtube.com")), [("format", "json"), ("url", &format!("https://www.youtube.com/shorts/{id}"))])?;
+    let said: Value = http.get(url).header("User-Agent", crate::yt::UA).timeout(std::time::Duration::from_secs(10)).send().await?.error_for_status()?.json().await?;
+    let part = |k: &str| said[k].as_str().unwrap_or_default().to_owned();
+    Ok((part("title"), part("author_name")))
+}
+
+/// What asks for a Short to begin with.
+pub fn first_short() -> Value {
+    json!({"params": "CA8=", "inputType": "REEL_WATCH_INPUT_TYPE_SEEDLESS", "disablePlayerResponse": true})
+}
+
+/// It, and what asks for those after it.
+pub fn read_first_short(answer: &Value) -> anyhow::Result<(Option<Video>, String)> {
+    let token = answer["sequenceContinuation"].as_str().ok_or_else(|| anyhow::anyhow!("{}", crate::tr!("shorts-none")))?;
+    Ok((reel(&answer["replacementEndpoint"]), token.to_owned()))
+}
+
+/// `first`, and the Shorts in `answer`. The next part is asked for as this one was.
+pub fn read_shorts(first: Option<Video>, answer: &Value) -> Listing {
+    let mut out = Listing { shorts: first.into_iter().collect(), ..Default::default() };
+    for v in answer["entries"].as_array().into_iter().flatten().filter_map(|e| reel(&e["command"])) {
+        if !out.shorts.iter().any(|o| o.id == v.id) {
+            out.shorts.push(v);
+        }
+    }
+    out.more = answer["continuationEndpoint"]["continuationCommand"]["token"].as_str().map(str::to_owned);
+    out
+}
+
+/// The Short a command opens: only the first of some comes with its title. No advertisements.
+fn reel(command: &Value) -> Option<Video> {
+    let r = &command["reelWatchEndpoint"];
+    let id = r["videoId"].as_str().filter(|id| !id.is_empty() && r["adClientParams"]["isAd"] != true)?;
+    let d = &r["unserializedPrefetchData"]["playerResponse"]["videoDetails"];
+    let said = |k: &str| d[k].as_str().unwrap_or_default().to_owned();
+    Some(Video {
+        title: said("title"),
+        channel: said("author"),
+        channel_id: d["channelId"].as_str().map(str::to_owned),
+        duration: d["lengthSeconds"].as_str().and_then(|s| s.parse().ok()).filter(|s| *s > 0),
+        ..short(id)
+    })
+}
+
+fn short(id: &str) -> Video {
+    Video { id: id.to_owned(), thumbs: thumbs(id), short: true, ..Default::default() }
+}
+
+/// A Short's upright picture, a card's size.
+pub fn tall(id: &str) -> String {
+    format!("{}/vi/{id}/oar2.jpg{}", crate::yt::host("https://i.ytimg.com"), crate::images::SMALL)
 }
 
 pub async fn details(http: &reqwest::Client, id: &str) -> anyhow::Result<Details> {
@@ -155,6 +292,8 @@ pub fn thumbs(id: &str) -> Vec<Thumb> {
 pub fn listing(answer: &Value, whose: Option<&Channel>) -> Listing {
     let mut out = Listing::default();
     collect(answer, &mut out, &mut HashSet::new(), whose);
+    // Those with nothing to ask for are the one in use, and YouTube's own form for making one.
+    out.topics = find(answer, "chipCloudChipRenderer").iter().filter(|c| c["content"].is_null() && c["isSelected"] != true).filter_map(|c| Some((text(&c["text"]), c["navigationEndpoint"]["continuationCommand"]["token"].as_str()?.to_owned()))).filter(|(name, _)| !name.is_empty()).collect();
     // The marker at the end of the list; other tokens are for filters and the like.
     out.more = find(answer, "continuationItemRenderer").iter().filter_map(|c| find(c, "continuationCommand").iter().find_map(|c| c["token"].as_str())).next_back().map(str::to_owned);
     out
@@ -168,17 +307,36 @@ fn collect(v: &Value, out: &mut Listing, seen: &mut HashSet<String>, whose: Opti
     };
     for (k, v) in m {
         match k.as_str() {
-            // Shorts.
-            "reelShelfRenderer" | "shortsLockupViewModel" | "reelItemRenderer" | "gridShelfViewModel" => {}
+            // Rows of Shorts: whatever is in them is one.
+            "reelShelfRenderer" | "gridShelfViewModel" => {
+                let mut row = Listing::default();
+                collect(v, &mut row, &mut HashSet::new(), whose);
+                let all = row.shorts.into_iter().chain(row.videos.into_iter().map(|v| Video { short: true, ..v }));
+                out.shorts.extend(all.filter(|h| seen.insert(h.id.clone())));
+            }
+            "shortsLockupViewModel" => out.shorts.extend(short_card(v, whose).filter(|h| seen.insert(h.id.clone()))),
+            "reelItemRenderer" => {
+                let id = v["videoId"].as_str().filter(|id| !id.is_empty());
+                let card = id.map(|id| Video { title: text(&v["headline"]), info: text(&v["viewCountText"]), ..short(id) });
+                out.shorts.extend(card.filter(|h| seen.insert(h.id.clone())));
+            }
             // Advertisements.
             "adSlotRenderer" | "promotedVideoRenderer" | "promotedSparklesWebRenderer" => {}
             "videoRenderer" | "compactVideoRenderer" | "gridVideoRenderer" | "playlistVideoRenderer" => {
-                out.videos.extend(video(v, whose).filter(|h| !is_short(v) && seen.insert(h.id.clone())));
+                place(out, video(v, whose).filter(|h| seen.insert(h.id.clone())), is_short(v));
             }
             "lockupViewModel" => {
                 if v["contentType"] == "LOCKUP_CONTENT_TYPE_VIDEO" {
-                    out.videos.extend(lockup(v, whose).filter(|h| !is_short(v) && seen.insert(h.id.clone())));
+                    place(out, lockup(v, whose).filter(|h| seen.insert(h.id.clone())), is_short(v));
+                } else {
+                    out.videos.extend(mix_card(v).filter(|m| seen.insert(m.mix.clone().unwrap_or_default())));
                 }
+            }
+            // The older card of a mix.
+            "radioRenderer" | "compactRadioRenderer" => {
+                let first = v["navigationEndpoint"]["watchEndpoint"]["videoId"].as_str();
+                let card = first.zip(v["playlistId"].as_str()).map(|(id, mix)| Video { id: id.to_owned(), title: text(&v["title"]), channel: text(&v["longBylineText"]), thumbs: thumbs(id), mix: Some(mix.to_owned()), ..Default::default() });
+                out.videos.extend(card.filter(|m| seen.insert(m.mix.clone().unwrap_or_default())));
             }
             "channelRenderer" => {
                 let id = v["channelId"].as_str().unwrap_or_default().to_owned();
@@ -191,6 +349,33 @@ fn collect(v: &Value, out: &mut Listing, seen: &mut HashSet<String>, whose: Opti
             _ => collect(v, out, seen, whose),
         }
     }
+}
+
+/// A mix's card: a list whose id says that it's one. Other playlists aren't listed.
+fn mix_card(v: &Value) -> Option<Video> {
+    let mix = v["contentId"].as_str().filter(|id| id.starts_with("RD"))?;
+    let first = find(&v["rendererContext"], "watchEndpoint").iter().find_map(|w| w["videoId"].as_str());
+    // Else its picture is the first one's.
+    let pictured = || image(&find(&v["contentImage"], "image").first().copied()?.clone())?.split_once("/vi/")?.1.split('/').next().map(str::to_owned);
+    let id = first.map(str::to_owned).or_else(pictured).filter(|id| !id.is_empty())?;
+    let meta = &v["metadata"]["lockupMetadataViewModel"];
+    let who = find(&meta["metadata"], "metadataParts").first().map(|p| text(&p[0]["text"])).unwrap_or_default();
+    Some(Video { title: text(&meta["title"]), channel: who, thumbs: thumbs(&id), id, mix: Some(mix.to_owned()), ..Default::default() })
+}
+
+fn place(out: &mut Listing, found: Option<Video>, short: bool) {
+    match found {
+        Some(v) if short => out.shorts.push(Video { short, ..v }),
+        v => out.videos.extend(v),
+    }
+}
+
+/// A Short's card, on a channel's page or in a search: its title and views are on the picture.
+fn short_card(v: &Value, whose: Option<&Channel>) -> Option<Video> {
+    let id = find(&v["onTap"], "reelWatchEndpoint").iter().find_map(|r| r["videoId"].as_str())?;
+    let said = &v["overlayMetadata"];
+    let views = find(&said["secondRow"], "text").first().map(|t| text(t)).filter(|s| !s.is_empty()).unwrap_or_else(|| text(&said["secondaryText"]));
+    Some(Video { title: text(&said["primaryText"]), info: views, channel: whose.map(|c| c.name.clone()).unwrap_or_default(), channel_id: whose.map(|c| c.id.clone()), ..short(id) })
 }
 
 /// One listed among the videos that opens as a Short.
@@ -210,16 +395,21 @@ fn video(v: &Value, whose: Option<&Channel>) -> Option<Video> {
     let views = Some(text(&v["shortViewCountText"])).filter(|s| !s.is_empty()).unwrap_or_else(|| text(&v["viewCountText"]));
     // A playlist's card says both in one: "2M views • 3 years ago".
     let views = if views.is_empty() { text(&v["videoInfo"]).replace(" • ", " · ") } else { views };
-    let duration = seconds(&text(&v["lengthText"]));
+    let length = || find(&v["thumbnailOverlays"], "thumbnailOverlayTimeStatusRenderer").iter().find_map(|t| seconds(&text(&t["text"])));
+    let duration = seconds(&text(&v["lengthText"])).or_else(length);
+    // "#1 hyped".
+    let rank = find(&v["badges"], "metadataBadgeRenderer").iter().find_map(|b| b["label"].as_str().filter(|l| l.starts_with('#'))).unwrap_or_default().to_owned();
     Some(Video {
         title: text(&v["title"]),
         channel: Some(text(by)).filter(|s| !s.is_empty()).or(whose.map(|c| c.name.clone())).unwrap_or_default(),
         channel_id: channel_id.or(whose.map(|c| c.id.clone())),
         live: duration.is_none() && (views.contains("watching") || v["badges"].to_string().contains("LIVE")),
         duration,
-        info: info([views, text(&v["publishedTimeText"])]),
+        info: info([rank, views, text(&v["publishedTimeText"])]),
         thumbs: thumbs(&id),
         id,
+        short: false,
+        mix: None,
     })
 }
 
@@ -255,7 +445,8 @@ fn lockup(v: &Value, whose: Option<&Channel>) -> Option<Video> {
 }
 
 fn channel_info(answer: &Value, id: &str) -> Channel {
-    let mut c = Channel { id: id.to_owned(), ..Default::default() };
+    let shorts = find(answer, "tabRenderer").iter().any(|t| t["title"] == "Shorts");
+    let mut c = Channel { id: id.to_owned(), shorts, ..Default::default() };
     if let Some(h) = find(answer, "pageHeaderViewModel").first() {
         c.name = text(&h["title"]);
         c.avatar = find(&h["image"], "image").iter().find_map(|i| image(i));
@@ -314,7 +505,7 @@ pub fn read_details(answer: &Value, id: &str) -> Details {
     out.chapters.sort_by(|a, b| a.0.total_cmp(&b.0));
     if let Some(side) = find(answer, "secondaryResults").first() {
         out.related = listing(side, None).videos;
-        out.related.retain(|v| v.id != id);
+        out.related.retain(|v| v.id != id || v.mix.is_some());
     }
     out
 }
@@ -372,7 +563,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_search_gives_videos_and_channels_without_shorts_or_ads() {
+    fn a_search_gives_videos_channels_and_shorts_but_no_ads() {
         let answer = json!({"contents": [
             {"adSlotRenderer": {"x": {"videoRenderer": {"videoId": "ad"}}}},
             {"channelRenderer": {"channelId": "UCx", "title": {"simpleText": "Blender"}, "subscriberCountText": {"simpleText": "@Blender"}, "videoCountText": {"simpleText": "1M subscribers"}, "thumbnail": {"thumbnails": [{"url": "//yt3.ggpht.com/a", "width": 88}]}}},
@@ -389,6 +580,78 @@ mod tests {
         assert_eq!((v.duration, v.info.as_str(), v.live), (Some(635), "2M views · 10 years ago", false));
         assert_eq!((l.channels[0].meta.as_str(), l.channels[0].avatar.as_deref()), ("@Blender · 1M subscribers", Some("https://yt3.ggpht.com/a")));
         assert_eq!(l.more.as_deref(), Some("next"));
+        assert_eq!(l.shorts.iter().map(|v| (v.id.as_str(), v.short)).collect::<Vec<_>>(), [("short", true), ("short2", true)]);
+    }
+
+    #[test]
+    fn a_shorts_card_has_its_title_and_views() {
+        let answer = json!({"tabs": [{"tabRenderer": {"title": "Shorts", "content": {"richItemRenderer": {"content": {"shortsLockupViewModel": {
+            "inlinePlayerData": {"onVisible": {"innertubeCommand": {"watchEndpoint": {"videoId": "preview"}}}},
+            "onTap": {"innertubeCommand": {"reelWatchEndpoint": {"videoId": "s1"}}},
+            "overlayMetadata": {"primaryText": {"content": "Extrude"}, "secondRow": {"metadataParts": [{"text": {"content": "16K views"}}]}},
+        }}}}}}]});
+        assert!(channel_info(&answer, "UCx").shorts && !channel_info(&json!({}), "UCx").shorts);
+        let whose = Channel { id: "UCx".into(), name: "Blender".into(), ..Default::default() };
+        let l = listing(&answer, Some(&whose));
+        assert!(l.videos.is_empty());
+        let v = &l.shorts[0];
+        assert_eq!((v.id.as_str(), v.title.as_str(), v.info.as_str(), v.channel.as_str(), v.short), ("s1", "Extrude", "16K views", "Blender", true));
+        assert!(tall(&v.id).ends_with("/vi/s1/oar2.jpg#small"));
+    }
+
+    #[test]
+    fn mixes_are_cards_beside_the_videos_theyre_from() {
+        let card = |id: &str, context: Value| json!({"lockupViewModel": {"contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST", "contentId": id,
+            "contentImage": {"x": {"image": {"sources": [{"url": "https://i.ytimg.com/vi/pic/hq.jpg", "width": 480}]}}}, "rendererContext": context,
+            "metadata": {"lockupMetadataViewModel": {"title": {"content": "Mix - Roots"}, "metadata": {"contentMetadataViewModel": {"metadataRows": [{"metadataParts": [{"text": {"content": "Bintu Pabra, and more"}}, {"text": {"content": "Playlist"}}]}]}}}}}});
+        let answer = json!([{"videoRenderer": {"videoId": "one", "title": {"simpleText": "Roots"}}}, card("RDone", json!({"a": {"watchEndpoint": {"videoId": "one"}}})), card("RDMM", json!({})), card("PLmine", json!({}))]);
+        let l = listing(&answer, None);
+        assert_eq!(l.videos.iter().map(|v| (v.id.as_str(), v.mix.as_deref())).collect::<Vec<_>>(), [("one", None), ("one", Some("RDone")), ("pic", Some("RDMM"))]);
+        assert_eq!((l.videos[1].title.as_str(), l.videos[1].channel.as_str()), ("Mix - Roots", "Bintu Pabra, and more"));
+        assert!(!l.videos[0].same(&l.videos[1]) && l.videos[0].as_mix().same(&l.videos[1]));
+        let panel = json!({"playlist": {"playlist": {"title": "Mix - Roots", "contents": [{"playlistPanelVideoRenderer": {"videoId": "one", "title": {"simpleText": "Roots"}, "lengthText": {"simpleText": "4:11"}}}, {"other": {}}]}}});
+        let (name, videos) = read_mix(&panel).unwrap();
+        assert_eq!((name.as_str(), videos.len(), videos[0].duration), ("Mix - Roots", 1, Some(251)));
+        assert!(read_mix(&json!({})).is_err());
+    }
+
+    #[test]
+    fn topics_leave_out_the_one_in_use_and_youtubes_form() {
+        let chip = |name: &str, token: &str| json!({"chipCloudChipRenderer": {"text": {"runs": [{"text": name}]}, "navigationEndpoint": {"continuationCommand": {"token": token}}}});
+        let mut form = chip("Custom feed", "f");
+        form["chipCloudChipRenderer"]["content"] = json!({"chipContentLoaderViewModel": {}});
+        let answer = json!([form, {"chipCloudChipRenderer": {"text": {"simpleText": "All"}, "isSelected": true}}, chip("Mixes", "m"), chip("New to you", "n")]);
+        assert_eq!(listing(&answer, None).topics, [("Mixes".to_owned(), "m".to_owned()), ("New to you".to_owned(), "n".to_owned())]);
+    }
+
+    #[test]
+    fn charts_are_rows_of_lists_or_of_ranked_videos() {
+        let shelf = |name: &str, item: Value| json!({"shelfRenderer": {"title": {"simpleText": name}, "content": {"horizontalListRenderer": {"items": [item]}}}});
+        let answer = json!([
+            shelf("Daily charts", json!({"lockupViewModel": {"contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST", "contentId": "PLx", "contentImage": {"thumbnailBadgeViewModel": {"text": "100 videos"}}, "metadata": {"lockupMetadataViewModel": {"title": {"content": "Top 100 Songs India"}}}}})),
+            shelf("Gaming", json!({"gridVideoRenderer": {"videoId": "h", "title": {"simpleText": "H"}, "shortBylineText": {"runs": [{"text": "Me and 6 more"}]}, "badges": [{"metadataBadgeRenderer": {"label": "#1 hyped"}}], "thumbnailOverlays": [{"thumbnailOverlayTimeStatusRenderer": {"text": {"simpleText": "10:26"}}}]}})),
+        ]);
+        let l = read_charts(&answer);
+        assert_eq!((l.charts[0].0.as_str(), l.charts[0].1[0].name.as_str(), l.charts[0].1[0].count.as_str()), ("Daily charts", "Top 100 Songs India", "100 videos"));
+        let v = &l.shelves[0].1[0];
+        assert_eq!((v.info.as_str(), v.channel.as_str(), v.duration, v.live), ("#1 hyped", "Me and 6 more", Some(626), false));
+    }
+
+    #[test]
+    fn the_feed_of_shorts_starts_and_goes_on_without_ads() {
+        let first = json!({"sequenceContinuation": "tok", "replacementEndpoint": {"reelWatchEndpoint": {"videoId": "a"}}});
+        let (a, token) = read_first_short(&first).unwrap();
+        assert_eq!(token, "tok");
+        let answer = json!({"entries": [
+            {"command": {"reelWatchEndpoint": {"videoId": "a"}}},
+            {"command": {"reelWatchEndpoint": {"videoId": "ad", "adClientParams": {"isAd": true}}}},
+            {"command": {"reelWatchEndpoint": {"videoId": "b", "unserializedPrefetchData": {"playerResponse": {"videoDetails": {"title": "B", "author": "Me", "channelId": "UCb", "lengthSeconds": "31"}}}}}},
+            {"command": {"reelWatchEndpoint": {}}},
+        ], "continuationEndpoint": {"continuationCommand": {"token": "more"}}});
+        let l = read_shorts(a, &answer);
+        assert_eq!(l.shorts.iter().map(|v| v.id.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+        assert_eq!((l.shorts[1].title.as_str(), l.shorts[1].duration, l.shorts[1].short, l.more.as_deref()), ("B", Some(31), true, Some("more")));
+        assert!(read_first_short(&json!({})).is_err());
     }
 
     fn card(rows: Value, badge: &str) -> Value {

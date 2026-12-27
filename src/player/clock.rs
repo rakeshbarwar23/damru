@@ -10,6 +10,9 @@ use super::Place;
 /// There's no picture to be seen here, and that's no fault.
 pub const BLIND: bool = true;
 
+/// How many players may wait beside the one that plays.
+pub const SPARE: usize = 2;
+
 pub struct Engine {
     /// Where it was when it last started, paused or moved, and since when it plays from there.
     at: Cell<f64>,
@@ -42,6 +45,12 @@ impl Engine {
         if self.since.get().is_none() {
             self.since.set(Some(Instant::now()));
         }
+    }
+
+    pub fn brief(&self, _on: bool) {}
+
+    pub fn hurry(&self) -> bool {
+        false
     }
 
     pub fn pause(&self) {

@@ -5,10 +5,12 @@ set -e
 # UNIVERSAL=1 (make-dmg.sh): for Macs with Apple's chips and with Intel's, in one app.
 if [ -n "$UNIVERSAL" ]; then
     rustup target add aarch64-apple-darwin x86_64-apple-darwin
-    cargo build --release --target aarch64-apple-darwin
-    cargo build --release --target x86_64-apple-darwin
+    # What make-app.sh has built for this Mac is used as it is.
+    cargo build --release
+    if [ "$(uname -m)" = arm64 ]; then other=x86_64-apple-darwin; else other=aarch64-apple-darwin; fi
+    cargo build --release --target $other
     mkdir -p target/universal
-    lipo -create -output target/universal/damru target/aarch64-apple-darwin/release/damru target/x86_64-apple-darwin/release/damru
+    lipo -create -output target/universal/damru target/release/damru target/$other/release/damru
     program=target/universal/damru
 else
     cargo build --release

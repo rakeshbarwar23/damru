@@ -168,6 +168,11 @@ impl App {
         });
         for (key, shift, repeat) in pressed {
             match (key, shift) {
+                (Key::ArrowUp | Key::ArrowDown, false) if self.shorts.on && self.watching => {
+                    if !repeat {
+                        self.short_step(key == Key::ArrowDown);
+                    }
+                }
                 // The arrows are the page's own while it's in sight.
                 (Key::ArrowUp | Key::ArrowDown, false) if self.watching || self.mini.showing() => {
                     self.nudge_volume(key == Key::ArrowUp);
@@ -188,7 +193,7 @@ impl App {
                 (Key::I, false) if self.mini.target() => self.actions.push(Action::Mini(false)),
                 (Key::I, false) if self.watching => self.send_to_corner(),
                 (Key::I, false) => self.actions.push(Action::Watch(true)),
-                (Key::T, false) if self.watching && !self.fullscreen => self.toggle_wide(),
+                (Key::T, false) if self.watching && !self.fullscreen && !self.shorts.on => self.toggle_wide(),
                 (Key::R, false) => self.toggle_loop(),
                 (Key::Z, false) if self.watching => self.set_fill(!self.fill),
 
