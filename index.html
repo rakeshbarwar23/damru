@@ -37,8 +37,8 @@
     <label><input type="radio" name="os" value="intel"><span>Mac<small>Intel</small></span></label>
     <label><input type="radio" name="os" value="win"><span>Windows<small>64-bit</small></span></label>
    </div>
-   <a class="btn big" data-get id="get" href="downloads/Damru-0.2.0.dmg" download>Download for Mac</a>
-   <p class="fine" id="fine">Version 0.2.0, 11.4 MB, macOS 11 or later</p>
+   <a class="btn big" data-get id="get" href="downloads/Damru-0.3.1.dmg" download>Download for Mac</a>
+   <p class="fine" id="fine">Version 0.3.1, 11.6 MB, macOS 11 or later</p>
    <details class="which"><summary>Which Mac do I have?</summary><p>Open the Apple menu and choose About This Mac. If it lists a Chip, pick Apple chip. If it lists a Processor, pick Intel.</p></details>
   </form>
  </div>
@@ -49,7 +49,7 @@
  <h2>A look around</h2>
  <div class="tour">
   <div class="tabs" role="tablist" aria-label="Tour" aria-orientation="vertical">
-   <button role="tab" id="t1" aria-controls="stage" aria-selected="true" data-img="channel" data-pos="left top" data-alt="NASA's Webb telescope channel open in Damru, with a wide nebula banner above rows of videos"><b>Browse without the clutter</b><span>Search, channels and your subscriptions in one tidy place. Shorts are left out.</span></button>
+   <button role="tab" id="t1" aria-controls="stage" aria-selected="true" data-img="channel" data-pos="left top" data-alt="NASA's Webb telescope channel open in Damru, with a wide nebula banner above rows of videos"><b>Browse without the clutter</b><span>Search, channels and your subscriptions in one tidy place, with topics on Home to narrow things down.</span></button>
    <button role="tab" id="t2" aria-controls="stage" aria-selected="false" tabindex="-1" data-img="chapters" data-pos="center" data-alt="The seek bar cut into chapters, with a small picture and the chapter name under the pointer"><b>Find the part you came for</b><span>Chapters mark the seek bar, and a small picture shows the moment under your pointer.</span></button>
    <button role="tab" id="t3" aria-controls="stage" aria-selected="false" tabindex="-1" data-img="menu" data-pos="center" data-alt="The settings menu over a video: stable volume, ambient mode, loop, fill the screen, subtitles, sleep timer, speed and quality"><b>Set it the way you watch</b><span>Speed in small steps, sleep timer, looping, steadier volume and quality, all in one menu.</span></button>
    <button role="tab" id="t4" aria-controls="stage" aria-selected="false" tabindex="-1" data-img="corner" data-pos="right bottom" data-alt="A video playing in the bottom right corner of Damru while the page behind it is browsed"><b>Keep it playing while you look</b><span>Leave a video and it carries on in the corner. Drag it to another corner, or pop it out in its own window.</span></button>
@@ -57,6 +57,9 @@
   <div class="stage" id="stage" role="tabpanel" aria-labelledby="t1"><img src="img/channel.webp" width="1600" height="1000" alt="NASA's Webb telescope channel open in Damru, with a wide nebula banner above rows of videos"></div>
  </div>
  <dl class="more">
+  <div><dt>Shorts, when you want them</dt><dd>They have a page of their own. Pick one, then move up and down with the comments open beside it. Or turn Shorts off.</dd></div>
+  <div><dt>Mixes that keep going</dt><dd>Start from a song you like and let the mix carry on from there.</dd></div>
+  <div><dt>Charts and Hyped</dt><dd>See the top music videos and what people are hyping, on one page.</dd></div>
   <div><dt>Works signed out</dt><dd>History, likes and playlists then stay in a file on your computer.</dd></div>
   <div><dt>Or with your account</dt><dd>Sign in on Google's own page. Damru never sees your password, and you can switch between accounts.</dd></div>
   <div><dt>Light or dark</dt><dd>Follows your system, or stays the way you set it.</dd></div>
@@ -79,10 +82,10 @@
   <div class="windows"><h3>On Windows</h3><ol class="steps"><li>Unzip the whole folder and keep its files together.</li><li>Open Damru.exe.</li><li>If SmartScreen appears, choose More info, then Run anyway.</li></ol></div>
  </div>
  <div class="files">
-  <p><b>All files for 0.2.0</b></p>
-  <a href="downloads/Damru-0.2.0.dmg" data-os="arm" download>Mac, Apple chip<small>11.4 MB .dmg</small></a>
-  <a href="downloads/Damru-0.2.0-intel.dmg" data-os="intel" download>Mac, Intel<small>22.7 MB .dmg</small></a>
-  <a href="downloads/Damru-0.2.0-windows.zip" data-os="win" download>Windows<small>10.4 MB .zip</small></a>
+  <p><b>All files for 0.3.1</b></p>
+  <a href="downloads/Damru-0.3.1.dmg" data-os="arm" download>Mac, Apple chip<small>11.6 MB .dmg</small></a>
+  <a href="downloads/Damru-0.3.1-intel.dmg" data-os="intel" download>Mac, Intel<small>23.0 MB .dmg</small></a>
+  <a href="downloads/Damru-0.3.1-windows.zip" data-os="win" download>Windows<small>10.5 MB .zip</small></a>
   <a href="downloads/SHA256SUMS.txt">Checksums<small>SHA-256 .txt</small></a>
  </div>
 </div></section>
@@ -114,5 +117,5 @@
 <dialog id="after" aria-labelledby="after-h"><form method="dialog"><button class="x" aria-label="Close">Close</button></form>
  <h2 id="after-h">Your download has started</h2><div id="after-steps"></div>
  <p class="fine"><a id="again" href="#" download>Download it again</a> if nothing happened.</p></dialog>
-<script src="site.js"></script>
+<script src="site.js?0.3.1"></script>
 </body></html>
