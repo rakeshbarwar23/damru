@@ -2,12 +2,12 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---- downloads: one choice, used by every button */
-const F={arm:['Download for Mac','Damru-0.3.1.dmg','11.6 MB, macOS 11 or later','.mac'],intel:['Download for Intel Mac','Damru-0.3.1-intel.dmg','23.0 MB, macOS 11 or later','.mac'],win:['Download for Windows','Damru-0.3.1-windows.zip','10.5 MB, Windows 10 or later','.windows']};
+const F={arm:['Download for Mac','Damru-0.3.2.dmg','11.6 MB, macOS 11 or later','.mac'],intel:['Download for Intel Mac','Damru-0.3.2-intel.dmg','23.0 MB, macOS 11 or later','.mac'],win:['Download for Windows','Damru-0.3.2-windows.zip','10.3 MB, Windows 10 or later','.windows']};
 const ua=navigator.userAgent,phone=/iPhone|iPad|Android/.test(ua)||navigator.maxTouchPoints>1&&/Mac/.test(ua);
 let os='arm';
 function choose(k){os=k;const f=F[k];$(`.seg input[value=${k}]`).checked=true;
  $$('[data-get]').forEach(b=>{b.href='downloads/'+f[1];b.setAttribute('download','')});
- $('#get').textContent=f[0];$('#fine').textContent='Version 0.3.1, '+f[2];$('.which').hidden=k=='win'}
+ $('#get').textContent=f[0];$('#fine').textContent='Version 0.3.2, '+f[2];$('.which').hidden=k=='win'}
 $$('.seg input').forEach(i=>i.addEventListener('change',()=>choose(i.value)));
 function after(k){const f=F[k];$('#again').href='downloads/'+f[1];$('#after-steps').replaceChildren($(f[3]+' .steps').cloneNode(true));$('#after').showModal()}
 if(phone){ // nothing here runs on a phone: offer to pass the link on instead
