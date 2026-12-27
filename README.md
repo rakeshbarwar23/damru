@@ -6,7 +6,7 @@ A small desktop app for watching YouTube videos on Mac and Windows, written in R
 
 **Independent and unofficial.** Damru is not made, endorsed or supported by YouTube or Google. See the [notice](https://rakeshbarwar23.github.io/damru/notice.html).
 
-**[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.3.1](https://rakeshbarwar23.github.io/damru/)**
+**[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.3.2](https://rakeshbarwar23.github.io/damru/)**
 
 ![Damru playing NASA's Artemis II animation in 4K](docs/screenshot.jpg)
 
@@ -14,9 +14,9 @@ A small desktop app for watching YouTube videos on Mac and Windows, written in R
 
 | File | For |
 | --- | --- |
-| [`Damru-0.3.1.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.3.1.dmg) | Macs with Apple silicon (M1 and later) |
-| [`Damru-0.3.1-intel.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.3.1-intel.dmg) | Intel Macs. It holds both kinds, so it opens on Apple silicon too |
-| [`Damru-0.3.1-windows.zip`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.3.1-windows.zip) | Windows, 64-bit |
+| [`Damru-0.3.2.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.3.2.dmg) | Macs with Apple silicon (M1 and later) |
+| [`Damru-0.3.2-intel.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.3.2-intel.dmg) | Intel Macs. It holds both kinds, so it opens on Apple silicon too |
+| [`Damru-0.3.2-windows.zip`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.3.2-windows.zip) | Windows, 64-bit |
 
 Damru is built and used on an Apple silicon Mac. The Intel and Windows builds are new and have had little testing. If something breaks there, please [open an issue](https://github.com/rakeshbarwar23/damru/issues).
 

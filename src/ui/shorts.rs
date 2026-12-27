@@ -18,8 +18,8 @@ use crate::theme::{self, icon};
 /// after, so that hurrying past some doesn't ask for each.
 const SLIDE: f64 = 0.22;
 const SETTLE: f64 = 0.12;
-/// How many after it are got ready: the first loaded in a player, the others only asked for.
-const AFTER: usize = 2;
+/// How many after it are got ready. Each is one more YouTube is asked for.
+const AFTER: usize = 1;
 /// A stream asked for longer ago than this may have run out, seconds.
 const FRESH: f64 = 900.0;
 /// Started small, it's as sharp as it gets after this long, seconds.
@@ -263,8 +263,11 @@ impl App {
     pub(super) fn on_ahead(&mut self, id: &str, found: Option<Box<crate::yt::Stream>>) {
         let s = &mut self.shorts;
         let Some(stream) = found.filter(|_| s.on) else {
-            // To be asked for again, should it be wanted.
-            s.asked.retain(|a| a != id);
+            // One that can't be had stays asked for: this is come by at every frame, and would ask
+            // without end. Gone to, it's asked for anyway.
+            if !s.on {
+                s.asked.retain(|a| a != id);
+            }
             return;
         };
         s.streams.retain(|(o, _)| o.video.id != id);

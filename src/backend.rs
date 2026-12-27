@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crossbeam_channel::Sender;
 use tokio::runtime::Runtime;
@@ -132,10 +132,13 @@ pub struct Backend {
 #[derive(Default)]
 struct Care {
     /// When it last wanted proof that nobody's a bot.
-    refused: Option<Instant>,
+    refused: Option<SystemTime>,
     /// When videos were got ready lately.
-    warmed: Vec<Instant>,
+    warmed: Vec<SystemTime>,
 }
+
+/// Where the last refusal is kept, seconds since 1970, so opening the app again doesn't forget it.
+const REFUSED: &str = "refused";
 
 /// After a refusal nothing is got ready for this long, and nothing asked for at all for a moment.
 const QUIET: Duration = Duration::from_secs(2 * 60 * 60);
@@ -145,13 +148,28 @@ const WARM: usize = 10;
 const WARM_IN: Duration = Duration::from_secs(10 * 60);
 
 impl Care {
-    fn quiet(&self, now: Instant, long: Duration) -> bool {
-        self.refused.is_some_and(|at| now.duration_since(at) < long)
+    fn load(dir: &Path) -> Self {
+        let kept = std::fs::read_to_string(dir.join(REFUSED)).ok().and_then(|s| s.trim().parse().ok());
+        Self { refused: kept.and_then(|s| UNIX_EPOCH.checked_add(Duration::from_secs(s))), warmed: Vec::new() }
+    }
+
+    /// Only time ends it: one video let through doesn't mean the next ones are.
+    fn refuse(&mut self, now: SystemTime, dir: &Path) {
+        self.refused = Some(now);
+        let secs = now.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+        if let Err(e) = std::fs::write(dir.join(REFUSED), secs.to_string()) {
+            log::warn!("refusal not kept: {e}");
+        }
+    }
+
+    /// A time still to come, from a clock set back since, doesn't count.
+    fn quiet(&self, now: SystemTime, long: Duration) -> bool {
+        self.refused.is_some_and(|at| now.duration_since(at).is_ok_and(|d| d < long))
     }
 
     /// Whether one more may be got ready, which it's then counted as.
-    fn may_warm(&mut self, now: Instant) -> bool {
-        self.warmed.retain(|at| now.duration_since(*at) < WARM_IN);
+    fn may_warm(&mut self, now: SystemTime) -> bool {
+        self.warmed.retain(|at| now.duration_since(*at).is_ok_and(|d| d < WARM_IN));
         let may = !self.quiet(now, QUIET) && self.warmed.len() < WARM;
         if may {
             self.warmed.push(now);
@@ -177,7 +195,8 @@ impl Backend {
             log::warn!("proxy relay: {e:#}");
         }
         let session = Session::new(&data_dir);
-        Ok(Self { rt: Arc::new(rt), tx, wake, data_dir, visitor: Default::default(), session, ready: Default::default(), care: Default::default(), shorts_plain: Default::default() })
+        let care = Arc::new(Mutex::new(Care::load(&data_dir)));
+        Ok(Self { rt: Arc::new(rt), tx, wake, data_dir, visitor: Default::default(), session, ready: Default::default(), care, shorts_plain: Default::default() })
     }
 
     pub fn data_dir(&self) -> &Path {
@@ -276,8 +295,8 @@ impl Backend {
                     Resp::List { page, ask, found: found.map_err(|e| said("list", &e)) }
                 }
                 Req::Ahead { id } => {
-                    // Asked for a moment early, not one more; but not after a refusal.
-                    if b.care.lock().unwrap().quiet(Instant::now(), QUIET) {
+                    // Counted like any other. Unanswered, it's asked for once it's gone to.
+                    if !b.may_ready(&id) {
                         return;
                     }
                     let found = b.video(&id).await.map_err(|e| log::debug!("not got ready: {e:#}")).ok().map(Box::new);
@@ -306,7 +325,7 @@ impl Backend {
                     Resp::Offers { id, found }
                 }
                 Req::Warm { id } => {
-                    if !b.care.lock().unwrap().may_warm(Instant::now()) {
+                    if !b.may_ready(&id) {
                         return;
                     }
                     if let Err(e) = b.video(&id).await {
@@ -433,6 +452,12 @@ impl Backend {
         }
     }
 
+    /// Whether `id` may be got ready: it is already, or YouTube may be asked for one more.
+    fn may_ready(&self, id: &str) -> bool {
+        let there = self.ready.lock().unwrap().iter().any(|r| r.id == id && r.since.elapsed() < READY_FOR && r.stream.initialized());
+        there || self.care.lock().unwrap().may_warm(SystemTime::now())
+    }
+
     /// `id`'s stream didn't play: the next try asks for another.
     pub fn stale(&self, id: &str) {
         self.ready.lock().unwrap().retain(|r| r.id != id);
@@ -471,7 +496,7 @@ impl Backend {
 
     async fn ask_video(&self, id: &str) -> anyhow::Result<yt::Stream> {
         // Asked again and again, it only refuses for longer.
-        if self.care.lock().unwrap().quiet(Instant::now(), PAUSE) {
+        if self.care.lock().unwrap().quiet(SystemTime::now(), PAUSE) {
             return Err(yt::Bot.into());
         }
         let http = self.http();
@@ -483,11 +508,8 @@ impl Backend {
             }
         };
         let found = yt::resolve(&http, &visitor, id).await;
-        let mut care = self.care.lock().unwrap();
-        match &found {
-            Ok(_) => care.refused = None,
-            Err(e) if e.is::<yt::Bot>() => care.refused = Some(Instant::now()),
-            Err(_) => {}
+        if found.as_ref().is_err_and(|e| e.is::<yt::Bot>()) {
+            self.care.lock().unwrap().refuse(SystemTime::now(), &self.data_dir);
         }
         found
     }
@@ -520,7 +542,7 @@ mod tests {
 
     #[test]
     fn after_a_refusal_nothing_is_got_ready_for_a_while() {
-        let now = Instant::now();
+        let now = SystemTime::now();
         let mut c = Care::default();
         assert_eq!((0..20).filter(|_| c.may_warm(now)).count(), WARM);
         assert!(c.may_warm(now + WARM_IN));
@@ -528,5 +550,21 @@ mod tests {
         let later = now + WARM_IN + Duration::from_secs(60);
         assert!(!c.may_warm(later) && c.quiet(now + WARM_IN + Duration::from_secs(5), PAUSE) && !c.quiet(later, PAUSE));
         assert!(c.may_warm(now + WARM_IN + QUIET));
+    }
+
+    #[test]
+    fn a_refusal_outlives_the_app() {
+        let dir = std::env::temp_dir().join(format!("damru-care-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let now = SystemTime::now();
+        assert!(!Care::load(&dir).quiet(now, QUIET));
+        Care::default().refuse(now, &dir);
+        let mut c = Care::load(&dir);
+        assert!(!c.may_warm(now + Duration::from_secs(60)) && c.may_warm(now + QUIET + Duration::from_secs(1)));
+        // The clock was set back.
+        assert!(!c.quiet(now - Duration::from_secs(60), QUIET));
+        std::fs::write(dir.join(REFUSED), "what").unwrap();
+        assert!(!Care::load(&dir).quiet(now, QUIET));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
