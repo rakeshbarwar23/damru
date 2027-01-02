@@ -67,7 +67,7 @@ pub(super) fn dev_screenshot(ctx: &egui::Context, now: f64) {
 
 /// Dev hook: `FLICK_SCRIPT="<secs>:<step>;…"` drives a test window that has no mouse or
 /// keyboard, with seconds from the first frame. Steps: `m:x,y` moves the pointer, `c:x,y`
-/// clicks, `d:x,y` and `u:x,y` press and let go there (a drag, with moves between), `md:x,y` and `mu:x,y` the same with the middle button, `r:w,h` resizes, `t:text` types, `k:esc` presses Esc (`k:f` F, `k:enter` Enter, `k:ArrowLeft` ←, and so on), `a:1` holds Alt down until `a:0`, `w:n` scrolls n lines (down), `f:n` flicks a touchpad n pixels (down) over 0.1 s, as Wayland sends it, `s:name` saves `<FLICK_SCRIPT_DIR>/name.png`, `q` quits.
+/// clicks, `d:x,y` and `u:x,y` press and let go there (a drag, with moves between), `md:x,y` and `mu:x,y` the same with the middle button, `r:w,h` resizes, `t:text` types, `k:esc` presses Esc (`k:f` F, `k:enter` Enter, `k:ArrowLeft` ←, and so on), `a:1` holds Alt down until `a:0`, `w:n` scrolls n lines (down), `f:n` flicks a touchpad n pixels (down) over 0.1 s, as Wayland sends it, `g:n` two fingers n pixels sideways (right) over 0.5 s, `s:name` saves `<FLICK_SCRIPT_DIR>/name.png`, `q` quits.
 pub(super) fn dev_script(ctx: &egui::Context, raw: &mut egui::RawInput) {
     use std::sync::OnceLock;
     use std::time::Instant;
@@ -79,7 +79,7 @@ pub(super) fn dev_script(ctx: &egui::Context, raw: &mut egui::RawInput) {
         Key(egui::Key),
         Alt(bool),
         Wheel(f32),
-        Swipe(egui::TouchPhase, f32),
+        Swipe(egui::TouchPhase, egui::Vec2),
         Shot(&'static str),
         Quit,
     }
@@ -110,9 +110,15 @@ pub(super) fn dev_script(ctx: &egui::Context, raw: &mut egui::RawInput) {
                 ("f", _) if value.parse::<f32>().is_ok() => {
                     // 6 moves 20 ms apart, then the fingers lift (Wayland's axis stop).
                     let n: f32 = value.parse().unwrap_or(0.0);
-                    steps.push((at, Step::Swipe(egui::TouchPhase::Start, n / 6.0)));
-                    steps.extend((1..6).map(|i| (at + 0.02 * f64::from(i), Step::Swipe(egui::TouchPhase::Move, n / 6.0))));
-                    steps.push((at + 0.11, Step::Swipe(egui::TouchPhase::End, 0.0)));
+                    steps.push((at, Step::Swipe(egui::TouchPhase::Start, egui::vec2(0.0, -n / 6.0))));
+                    steps.extend((1..6).map(|i| (at + 0.02 * f64::from(i), Step::Swipe(egui::TouchPhase::Move, egui::vec2(0.0, -n / 6.0)))));
+                    steps.push((at + 0.11, Step::Swipe(egui::TouchPhase::End, egui::Vec2::ZERO)));
+                }
+                ("g", _) if value.parse::<f32>().is_ok() => {
+                    let by = egui::vec2(value.parse().unwrap_or(0.0) / 10.0, 0.0);
+                    steps.push((at, Step::Swipe(egui::TouchPhase::Start, by)));
+                    steps.extend((1..10).map(|i| (at + 0.05 * f64::from(i), Step::Swipe(egui::TouchPhase::Move, by))));
+                    steps.push((at + 0.7, Step::Swipe(egui::TouchPhase::End, egui::Vec2::ZERO)));
                 }
                 ("s", _) => steps.push((at, Step::Shot(value))),
                 ("q", _) => steps.push((at, Step::Quit)),
@@ -133,7 +139,7 @@ pub(super) fn dev_script(ctx: &egui::Context, raw: &mut egui::RawInput) {
             Step::Text(text) => raw.events.push(egui::Event::Text((*text).to_owned())),
             // Positive scrolls down, in lines.
             Step::Wheel(n) => raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta: egui::vec2(0.0, -*n), phase: egui::TouchPhase::Move, modifiers: egui::Modifiers::NONE, source: egui::MouseWheelSource::Wheel }),
-            Step::Swipe(phase, n) => raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, -*n), phase: *phase, modifiers: egui::Modifiers::NONE, source: egui::MouseWheelSource::Unknown }),
+            Step::Swipe(phase, by) => raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: *by, phase: *phase, modifiers: egui::Modifiers::NONE, source: egui::MouseWheelSource::Unknown }),
             Step::Key(key) => {
                 for pressed in [true, false] {
                     raw.events.push(egui::Event::Key { key: *key, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE });

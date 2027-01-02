@@ -6,7 +6,7 @@ A small desktop app for watching YouTube videos on Mac and Windows, written in R
 
 **Independent and unofficial.** Damru is not made, endorsed or supported by YouTube or Google. See the [notice](https://rakeshbarwar23.github.io/damru/notice.html).
 
-**[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.4.0](https://rakeshbarwar23.github.io/damru/)**
+**[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.4.1](https://rakeshbarwar23.github.io/damru/)**
 
 ![Damru playing NASA's Artemis II animation in 4K](docs/screenshot.jpg)
 
@@ -14,9 +14,9 @@ A small desktop app for watching YouTube videos on Mac and Windows, written in R
 
 | File | For |
 | --- | --- |
-| [`Damru-0.4.0.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.4.0.dmg) | Macs with Apple silicon (M1 and later) |
-| [`Damru-0.4.0-intel.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.4.0-intel.dmg) | Intel Macs. It holds both kinds, so it opens on Apple silicon too |
-| [`Damru-0.4.0-windows.zip`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.4.0-windows.zip) | Windows, 64-bit |
+| [`Damru-0.4.1.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.4.1.dmg) | Macs with Apple silicon (M1 and later) |
+| [`Damru-0.4.1-intel.dmg`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.4.1-intel.dmg) | Intel Macs. It holds both kinds, so it opens on Apple silicon too |
+| [`Damru-0.4.1-windows.zip`](https://rakeshbarwar23.github.io/damru/downloads/Damru-0.4.1-windows.zip) | Windows, 64-bit |
 
 Damru is built and used on an Apple silicon Mac. The Intel and Windows builds are new and have had little testing. If something breaks there, please [open an issue](https://github.com/rakeshbarwar23/damru/issues).
 
@@ -30,7 +30,7 @@ Damru is built and used on an Apple silicon Mac. The Intel and Windows builds ar
 - Search, channels, subscriptions, history, likes, playlists and Watch later. Use it signed out with everything kept on your computer, or sign in with one or more Google accounts.
 - Search with suggestions as you type, filters for kind, date and length, and playlists in the results.
 - Channel pages with Videos, Shorts, Live and Playlists, sorting, and a search of their own.
-- Back and forward that remember videos as well as pages.
+- Back and forward that remember videos as well as pages. On a trackpad, swipe two fingers right to go back and left to go forward, on a video or a page.
 - Point at a video for a moment and it gets ready, so it starts sooner.
 - Shorts on a page of their own: pick one from the feed, then move up and down between them, with the comments beside the video. You can also hide Shorts.
 - Mixes made for you, topic chips on Home such as New to you, and a page for the charts and Hyped.

@@ -361,7 +361,7 @@ fn seek(app: &mut App, ui: &mut Ui, inner: Rect, y: f32, picture: Rect, k: f32) 
     let s_of = |x: f32| egui::remap_clamp(x, inner.x_range(), 0.0..=total);
     let h = theme::anim_bool(ui.ctx(), "over-seek", resp.hovered() || resp.dragged(), 0.12);
     let at = resp.interact_pointer_pos().or(resp.hover_pos()).map(|p| s_of(p.x));
-    // Looked through with a swipe, or the arrows: what's there shows as it does under the pointer.
+    // Looked through with the wheel, or the arrows: what's there shows as it does under the pointer.
     let (at, h) = if at.is_none() && app.seek_drag.is_some() { (app.seek_drag, 1.0) } else { (at, h) };
     let by_hand = resp.interact_pointer_pos().is_some();
 

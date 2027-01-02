@@ -1,6 +1,5 @@
-//! What fingers on the trackpad do, taken before anything scrolls: two of them sideways over
-//! the video look through it, and over the pages go back or on, as in Safari; a pinch over the
-//! video goes to full screen and back. Up and down stays what it was, the volume or a scroll.
+//! What fingers on the trackpad do, taken before anything scrolls: two of them sideways go
+//! back or on, over the video as over the pages, as in Safari; a pinch over the video goes to full screen and back. Up and down stays what it was, the volume or a scroll.
 //! Also the video at twice its speed for as long as the button's held on it.
 
 use egui::{Color32, Event, MouseWheelSource, MouseWheelUnit, Pos2, Rect, TouchPhase, Vec2, pos2, vec2};
@@ -12,7 +11,7 @@ use crate::theme::{self, icon};
 const REST: f64 = 0.35;
 /// A lift's momentum can start as fingers do, this soon after them.
 const TAIL: f64 = 0.06;
-/// How far a swipe over the pages goes before it counts, points.
+/// How far a sideways swipe goes before it counts, points.
 const FAR: f32 = 110.0;
 /// How long the button's held for the double speed, seconds, and how fast that is.
 pub(super) const HOLD: f64 = 0.45;
@@ -21,8 +20,8 @@ pub(super) const HELD_SPEED: f32 = 2.0;
 /// What's under the pointer.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Place {
-    Picture,
-    Pages,
+    /// The video or the pages: sideways goes back or on.
+    Turns,
     /// Nothing that's swiped sideways, or something that takes the wheel itself.
     Other,
 }
@@ -36,19 +35,9 @@ enum Swipe {
     /// Up or down: everyone else's.
     Passed,
     /// Sideways: how far, points.
-    Scrub(f32),
     Turn(f32),
     /// Fingers lifted: what coasts after is dropped.
     Done,
-}
-
-/// What a frame's swipe came to.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) enum Did {
-    /// Looking through the video, this far from where it started; `true`: and that's it.
-    Scrub(f32, bool),
-    /// Back, or on.
-    Turn(bool),
 }
 
 #[derive(Default)]
@@ -56,8 +45,6 @@ pub(super) struct Gestures {
     swipe: Swipe,
     moved: Vec2,
     last: f64,
-    /// Where the video was as the swipe began.
-    from: f32,
     pinch: f32,
     pinched: f64,
     /// Where the video's view has the picture, last frame.
@@ -67,8 +54,9 @@ pub(super) struct Gestures {
 }
 
 impl Gestures {
-    /// Takes the sideways swipes out of one frame's `events`, at `time`, over `place`.
-    fn take(&mut self, events: &mut Vec<Event>, time: f64, place: Place) -> Option<Did> {
+    /// Takes the sideways swipes out of one frame's `events`, at `time`, over `place`:
+    /// whether one goes back (`true`) or on.
+    fn take(&mut self, events: &mut Vec<Event>, time: f64, place: Place) -> Option<bool> {
         let mut did = None;
         events.retain(|e| {
             let Event::MouseWheel { unit: MouseWheelUnit::Point, delta, phase, modifiers, source } = e else { return true };
@@ -93,19 +81,13 @@ impl Gestures {
             self.moved += *delta;
             if self.swipe == Swipe::Undecided {
                 let (x, y) = (self.moved.x.abs(), self.moved.y.abs());
-                let (far, lean) = if place == Place::Picture { (6.0, 1.5) } else { (10.0, 2.0) };
-                if x > far && x > y * lean {
-                    self.swipe = if place == Place::Picture { Swipe::Scrub(0.0) } else { Swipe::Turn(0.0) };
+                if x > 10.0 && x > y * 2.0 {
+                    self.swipe = Swipe::Turn(0.0);
                 } else if y > 6.0 {
                     self.swipe = Swipe::Passed;
                 }
             }
             let ours = match &mut self.swipe {
-                Swipe::Scrub(x) => {
-                    *x += delta.x;
-                    did = Some(Did::Scrub(*x, false));
-                    true
-                }
                 Swipe::Turn(x) => {
                     *x += delta.x;
                     true
@@ -121,18 +103,14 @@ impl Gestures {
     }
 
     /// The fingers are off: what the swipe comes to.
-    fn lift(&mut self) -> Option<Did> {
-        let did = match self.swipe {
-            Swipe::Scrub(x) => Some(Did::Scrub(x, true)),
-            Swipe::Turn(x) => (x.abs() >= FAR).then_some(Did::Turn(x > 0.0)),
-            _ => return None,
-        };
+    fn lift(&mut self) -> Option<bool> {
+        let Swipe::Turn(x) = self.swipe else { return None };
         self.swipe = Swipe::Done;
-        did
+        (x.abs() >= FAR).then_some(x > 0.0)
     }
 
     fn swiping(&self) -> bool {
-        matches!(self.swipe, Swipe::Scrub(_) | Swipe::Turn(_))
+        matches!(self.swipe, Swipe::Turn(_))
     }
 
     /// A pinch over the video so far, `by` more: whether it's apart (`true`) or together far
@@ -151,12 +129,6 @@ impl Gestures {
         self.pinch = 0.0;
         Some(apart)
     }
-}
-
-/// How many seconds a point of swipe goes in a video `total` long: finely in a short one, and
-/// no further than can be followed in a long one.
-fn per_px(total: f32) -> f32 {
-    (total / 2400.0).clamp(0.05, 1.2)
 }
 
 impl App {
@@ -185,16 +157,12 @@ impl App {
         let place = match at {
             _ if taken => Place::Other,
             Some(p) if bars.iter().any(|b| b.contains(p)) => Place::Other,
-            Some(_) if on_picture => if self.length() > 0.0 && self.player.loaded() { Place::Picture } else { Place::Other },
-            Some(_) => Place::Pages,
+            Some(_) => Place::Turns,
             None => Place::Other,
         };
-        if !self.gestures.swiping() {
-            self.gestures.from = self.player.position().as_secs_f32();
-        }
-        if let Some(did) = self.gestures.take(&mut raw.events, time, place) {
+        if let Some(back) = self.gestures.take(&mut raw.events, time, place) {
             self.wheel.stop();
-            self.swiped(ctx, did);
+            self.swiped(ctx, back);
         }
         // Up and down goes through the Shorts, but over their comments.
         if self.watching && self.shorts.on && !taken && !self.drawer.over(at) && !self.shorts.reads(at)
@@ -205,20 +173,11 @@ impl App {
         }
     }
 
-    fn swiped(&mut self, ctx: &egui::Context, did: Did) {
-        match did {
-            Did::Scrub(x, over) => {
-                let to = (self.gestures.from + x * per_px(self.length())).clamp(0.0, (self.length() - 0.5).max(0.0));
-                self.seek_wheel_drop();
-                if over {
-                    self.seek_drag = None;
-                    self.actions.push(super::Action::Seek(to));
-                } else {
-                    self.seek_drag = Some(to);
-                }
-            }
-            Did::Turn(true) => self.nav_back(ctx),
-            Did::Turn(false) => self.nav_forward(),
+    fn swiped(&mut self, ctx: &egui::Context, back: bool) {
+        if back {
+            self.nav_back(ctx);
+        } else {
+            self.nav_forward();
         }
         ctx.request_repaint();
     }
@@ -229,14 +188,14 @@ impl App {
             let left = self.gestures.last + REST - now;
             if left > 0.0 {
                 ctx.request_repaint_after(std::time::Duration::from_secs_f64(left + 0.01));
-            } else if let Some(did) = self.gestures.lift() {
-                self.swiped(ctx, did);
+            } else if let Some(back) = self.gestures.lift() {
+                self.swiped(ctx, back);
             }
         }
     }
 
     /// After the frame: the held speed goes with the button, and the arrow that says where a
-    /// swipe over the pages goes.
+    /// sideways swipe goes.
     pub(super) fn gesture_after(&mut self, ctx: &egui::Context) {
         if !ctx.input(|i| i.pointer.primary_down())
             && let Some(speed) = self.gestures.held.take()
@@ -295,7 +254,7 @@ mod tests {
     }
 
     /// One event a frame, 16 ms apart: what each did, and how many were left for others.
-    fn run(g: &mut Gestures, place: Place, from: f64, events: Vec<Event>) -> (Vec<Did>, usize) {
+    fn run(g: &mut Gestures, place: Place, from: f64, events: Vec<Event>) -> (Vec<bool>, usize) {
         let (mut did, mut left) = (Vec::new(), 0);
         for (i, e) in events.into_iter().enumerate() {
             let mut one = vec![e];
@@ -306,21 +265,9 @@ mod tests {
     }
 
     #[test]
-    fn sideways_over_the_video_looks_through_it_until_the_fingers_lift() {
-        use TouchPhase::*;
-        let mut g = Gestures::default();
-        let (did, left) = run(&mut g, Place::Picture, 1.0, vec![swipe(Start, 8.0, 1.0), swipe(Move, 20.0, 2.0), swipe(End, 0.0, 0.0), swipe(Start, 30.0, 0.0), coast(40.0), coast(20.0)]);
-        assert_eq!(did, [Did::Scrub(8.0, false), Did::Scrub(28.0, false), Did::Scrub(28.0, true)]);
-        assert_eq!(left, 0, "nothing coasts on");
-        // And the next is one of its own.
-        let (did, _) = run(&mut g, Place::Picture, 2.0, vec![swipe(Start, -9.0, 0.0), swipe(End, 0.0, 0.0)]);
-        assert_eq!(did.last(), Some(&Did::Scrub(-9.0, true)));
-    }
-
-    #[test]
     fn up_and_down_stays_a_scroll() {
         use TouchPhase::*;
-        for place in [Place::Picture, Place::Pages, Place::Other] {
+        for place in [Place::Turns, Place::Other] {
             let mut g = Gestures::default();
             let (did, left) = run(&mut g, place, 1.0, vec![swipe(Start, 1.0, 9.0), swipe(Move, 60.0, 20.0), swipe(End, 0.0, 0.0), coast(9.0)]);
             assert_eq!((did.len(), left), (0, 4), "{place:?}");
@@ -328,14 +275,16 @@ mod tests {
     }
 
     #[test]
-    fn a_page_turns_only_for_a_whole_swipe() {
+    fn only_a_whole_swipe_goes_back_or_on_and_once() {
         use TouchPhase::*;
         let turn = |x: f32| {
             let mut g = Gestures::default();
-            run(&mut g, Place::Pages, 1.0, vec![swipe(Start, x / 2.0, 0.0), swipe(Move, x / 2.0, 3.0), swipe(End, 0.0, 0.0)]).0
+            let (did, left) = run(&mut g, Place::Turns, 1.0, vec![swipe(Start, x / 2.0, 0.0), swipe(Move, x / 2.0, 3.0), swipe(End, 0.0, 0.0), coast(x), coast(x / 2.0)]);
+            assert_eq!(left, 0, "nothing coasts on");
+            did
         };
-        assert_eq!(turn(160.0), [Did::Turn(true)]);
-        assert_eq!(turn(-160.0), [Did::Turn(false)]);
+        assert_eq!(turn(160.0), [true]);
+        assert_eq!(turn(-160.0), [false]);
         assert!(turn(60.0).is_empty());
     }
 
@@ -346,10 +295,5 @@ mod tests {
         assert_eq!(did, [true]);
         let did: Vec<bool> = (0..20).filter_map(|i| g.pinched(0.95, 3.0 + 0.016 * f64::from(i))).collect();
         assert_eq!(did, [false]);
-    }
-
-    #[test]
-    fn a_long_video_is_looked_through_faster() {
-        assert_eq!((per_px(30.0), per_px(1200.0), per_px(36_000.0)), (0.05, 0.5, 1.2));
     }
 }

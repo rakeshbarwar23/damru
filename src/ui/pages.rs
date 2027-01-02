@@ -1098,7 +1098,6 @@ fn settings_app_icon(app: &mut App, ui: &mut Ui) {
 fn settings_shortcuts(ui: &mut Ui) {
     settings_section(ui, tr!("gestures"), None, None, |ui| {
         for (i, (what, how)) in [
-            (tr!("gesture-look"), tr!("gesture-look-how")),
             (tr!("settings-back-forward"), tr!("gesture-back-how")),
             (tr!("settings-shortcut-full-screen"), tr!("gesture-full-how")),
             (tr!("gesture-twice"), tr!("gesture-twice-how")),
