@@ -8,7 +8,9 @@ A small desktop app for watching YouTube videos on Mac and Windows, written in R
 
 **[Website](https://rakeshbarwar23.github.io/damru/)** · **[Download 0.4.1](https://rakeshbarwar23.github.io/damru/)**
 
-![Damru playing NASA's Artemis II animation in 4K](docs/screenshot.jpg)
+![Damru playing the animated film Spring in wide view](docs/screenshot.jpg)
+
+<sub>A still from <i>Spring</i> by [Blender Studio](https://studio.blender.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cropped and placed in the app's real interface.</sub>
 
 ## Download
 
@@ -32,6 +34,7 @@ Damru is built and used on an Apple silicon Mac. The Intel and Windows builds ar
 - Channel pages with Videos, Shorts, Live and Playlists, sorting, and a search of their own.
 - Back and forward that remember videos as well as pages. On a trackpad, swipe two fingers right to go back and left to go forward, on a video or a page.
 - Point at a video for a moment and it gets ready, so it starts sooner.
+- Wide view: press T and the picture takes the whole width of the window.
 - Shorts on a page of their own: pick one from the feed, then move up and down between them, with the comments beside the video. You can also hide Shorts.
 - Mixes made for you, topic chips on Home such as New to you, and a page for the charts and Hyped.
 - Chapters on the seek bar with previews, subtitles, speed from 0.2 to 4x, loop, sleep timer, ambient mode, and a queue.
