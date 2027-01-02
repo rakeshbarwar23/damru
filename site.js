@@ -29,12 +29,30 @@ const spy=()=>{$('#bar').classList.toggle('off',scrollY>8);let now;links.forEach
  if(now&&now.hash=='#questions'&&$('.tale').getBoundingClientRect().top<innerHeight*.35)now=null;links.forEach(a=>a==now?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))};
 addEventListener('scroll',spy,{passive:true});spy();
 
-/* ---- tour */
-const tabs=$$('[role=tab]'),shot=$('#stage img');
-const go=(t,f)=>{tabs.forEach(x=>{const on=x==t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1});shot.src=`img/${t.dataset.img}.webp`;shot.alt=t.dataset.alt;shot.style.objectPosition=t.dataset.pos;$('#stage').setAttribute('aria-labelledby',t.id);
- if(f){t.focus({preventScroll:true})}const p=t.parentElement;if(p.scrollWidth>p.clientWidth)p.scrollTo({left:t.offsetLeft-p.offsetLeft-(p.clientWidth-t.clientWidth)/2,behavior:still?'auto':'smooth'})};
-tabs.forEach((t,i)=>{t.addEventListener('click',()=>go(t));t.addEventListener('keydown',e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();go(tabs[(i+d+tabs.length)%tabs.length],1)}})});
-new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();tabs.slice(1).forEach(t=>new Image().src=`img/${t.dataset.img}.webp`)}},{rootMargin:'600px'}).observe($('#stage'));
+/* ---- wide view: the window sits up as it scrolls in, then the picture goes wide */
+const cin=$('.cinema'),cine=$('#cine');let forced=null,last=0;
+const view=w=>{if(cin.classList.contains('wide')==w)return;cin.classList.toggle('wide',w);$$('[data-view]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.view=='w')==w))};
+const roll=()=>{const r=cin.getBoundingClientRect(),vh=innerHeight,p=-r.top/(r.height-vh);
+ if(!still){const t=Math.max(0,Math.min(1,r.top/(vh*.8)));cine.style.setProperty('--tip',(t*26).toFixed(2)+'deg');cine.style.setProperty('--grow',(1-t*.07).toFixed(4))}
+ if(forced!==null&&Math.abs(scrollY-last)>vh*.35)forced=null;
+ view(forced??p>.38)};
+const pick=w=>{forced=w;last=scrollY;view(w)};
+addEventListener('scroll',()=>requestAnimationFrame(roll),{passive:true});addEventListener('resize',roll);roll();
+$$('[data-view]').forEach(b=>b.addEventListener('click',()=>pick(b.dataset.view=='w')));
+addEventListener('keydown',e=>{if(e.key.toLowerCase()!='t'||e.metaKey||e.ctrlKey||e.altKey||$('#after').open)return;const r=cin.getBoundingClientRect();if(r.top<innerHeight*.5&&r.bottom>innerHeight*.5)pick(!cin.classList.contains('wide'))});
+
+/* ---- swipe: the app's own gesture, with its own distance */
+const pad=$('#pad'),arrow=$('.arrow'),FAR=110,names=['Searching','On a channel, with the film in the corner','Watching a film'];let at=2,sum=0,busy=false,rest,from=null;
+const step2=d=>{const n=at+d;if(n<0||n>2)return;at=n;pad.dataset.at=n;$('#where').textContent=names[n];$('#bk').disabled=n==0;$('#fw').disabled=n==2};
+const lean=x=>{const ok=x>0?at>0:at<2,t=ok?Math.min(1,Math.abs(x)/FAR):0;arrow.classList.toggle('r',x<0);arrow.classList.toggle('full',t>=1);arrow.style.opacity=t;arrow.style.transform=`translateX(${(x<0?-1:1)*(-60+84*(1-(1-t)**3))}px)`;if(!still)pad.style.transform=t?`translateX(${(x>0?1:-1)*t*14}px)`:''};
+const off=()=>{sum=0;lean(0)};
+pad.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();clearTimeout(rest);rest=setTimeout(()=>{busy=false;off()},170);if(busy)return;sum-=e.deltaX;lean(sum);if(Math.abs(sum)>=FAR){const d=sum>0?-1:1;busy=true;setTimeout(()=>{step2(d);off()},110)}},{passive:false});
+pad.addEventListener('pointerdown',e=>{if(e.button)return;from=e.clientX;pad.setPointerCapture(e.pointerId);pad.classList.add('held')});
+pad.addEventListener('pointermove',e=>{if(from!==null)lean(e.clientX-from)});
+const drop=e=>{if(from===null)return;const x=e.clientX-from;from=null;pad.classList.remove('held');if(e.type=='pointerup'&&Math.abs(x)>=FAR*.7)step2(x>0?-1:1);off()};
+pad.addEventListener('pointerup',drop);pad.addEventListener('pointercancel',drop);
+pad.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();step2(d)}});
+$('#bk').addEventListener('click',()=>step2(-1));$('#fw').addEventListener('click',()=>step2(1));
 
 /* ---- keyboard */
 const K={Space:'play or pause',K:'play or pause',J:'back 10 seconds',L:'forward 10 seconds',C:'subtitles on or off',S:'slide the sidebar in or out',Z:'fill the screen',R:'loop this video',T:'wide picture',I:'send the video to the corner',M:'mute',F:'full screen',N:'show or hide the video','<':'slower','>':'faster','−':'a tenth slower','+':'a tenth faster','/':'search'};
