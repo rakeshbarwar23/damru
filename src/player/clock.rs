@@ -49,7 +49,7 @@ impl Engine {
 
     pub fn brief(&self, _on: bool) {}
 
-    pub fn hurry(&self) -> bool {
+    pub fn hurry(&self, _secs: f64) -> bool {
         false
     }
 

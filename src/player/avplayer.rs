@@ -31,7 +31,9 @@ pub const SPARE: usize = 2;
 
 /// How much of the video is loaded ahead, seconds; and of one that only may be played.
 const BRIEF: f64 = 6.0;
-const AHEAD: f64 = 30.0;
+const AHEAD: f64 = 60.0;
+/// In 4K, a minute of which would be hundreds of megabytes.
+const AHEAD_SHARP: f64 = 30.0;
 
 /// An address that is no address: the player asks [`Giver`] for what's there.
 const OWN: &str = "damru-list://video/master.m3u8";
@@ -144,7 +146,7 @@ impl Engine {
             }
             let item = AVPlayerItem::playerItemWithAsset(&asset, mtm);
             // Left to itself it can load minutes ahead, which in 4K is hundreds of megabytes.
-            item.setPreferredForwardBufferDuration(AHEAD);
+            item.setPreferredForwardBufferDuration(if list.is_some() { AHEAD_SHARP } else { AHEAD });
             let player = AVPlayer::playerWithPlayerItem(Some(&item), mtm);
             let layer = AVPlayerLayer::playerLayerWithPlayer(Some(&player));
             if let Some(gravity) = AVLayerVideoGravityResizeAspect {
@@ -201,14 +203,17 @@ impl Engine {
     /// One that waits to be played loads only its start; `false`: it's played now.
     pub fn brief(&self, on: bool) {
         if let Some(item) = unsafe { self.player.currentItem() } {
-            unsafe { item.setPreferredForwardBufferDuration(if on { BRIEF } else { AHEAD }) };
+            unsafe { item.setPreferredForwardBufferDuration(if on { BRIEF } else if self._giver.is_some() { AHEAD_SHARP } else { AHEAD }) };
         }
     }
 
-    /// Starts with what's there, rather than wait until it's sure not to stop again. Whether it
-    /// did.
-    pub fn hurry(&self) -> bool {
-        let may = self.ready() && self.waiting() && self.loaded_to() - self.position() > 0.8;
+    /// Starts with what's there, if that's `secs`, rather than wait until it's sure not to stop
+    /// again. Whether it's playing now.
+    pub fn hurry(&self, secs: f64) -> bool {
+        if self.ready() && self.wanted() && !self.waiting() {
+            return true;
+        }
+        let may = self.ready() && self.waiting() && self.loaded_to() - self.position() > secs;
         if may {
             unsafe { self.player.playImmediatelyAtRate(self.speed.get()) }
         }

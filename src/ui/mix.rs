@@ -257,18 +257,25 @@ pub(super) fn charts(app: &mut App, ui: &mut Ui, hyped: bool) {
     }
 }
 
-/// One chart, in its order.
-pub(super) fn chart(app: &mut App, ui: &mut Ui, id: &str, name: &str) {
-    let page = Page::Chart { id: id.to_owned(), name: name.to_owned() };
+/// One chart, or anyone's playlist, in its order.
+pub(super) fn chart(app: &mut App, ui: &mut Ui, page: &Page, id: &str, name: &str) {
     let right = yours::title_row(ui, name);
     if yours::again_button(ui, right, false) {
-        app.drop_list(&page);
+        app.drop_list(page);
     }
     ui.add_space(14.0);
-    app.list(&page);
+    app.list(page);
     let Some((_, l)) = app.lists.last() else { return };
     let all = &l.got.videos;
-    let play = !all.is_empty() && widgets::pill(ui, crate::tr!("play-all"), Some(icon::PLAY), true).clicked();
+    let play = ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        let play = !all.is_empty() && widgets::pill(ui, crate::tr!("play-all"), Some(icon::PLAY), true).clicked();
+        if widgets::pill(ui, crate::tr!("ui-copy-link"), Some(icon::LINK), false).clicked() {
+            ui.ctx().copy_text(format!("https://www.youtube.com/playlist?list={id}"));
+        }
+        play
+    });
+    let play = play.inner;
     ui.add_space(20.0);
     let mut pick = None;
     for (i, v) in all.iter().enumerate() {
@@ -284,7 +291,7 @@ pub(super) fn chart(app: &mut App, ui: &mut Ui, id: &str, name: &str) {
         ui.add_space(12.0);
     }
     let videos = if play { all.clone() } else { Vec::new() };
-    videos::foot(app, ui, &page);
+    videos::foot(app, ui, page);
     if play {
         app.play_all(videos);
     } else if let Some(p) = pick {

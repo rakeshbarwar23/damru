@@ -161,8 +161,8 @@ impl App {
                         if self.page == page {
                             self.page = Page::Playlists;
                         }
-                        self.back.retain(|p| *p != page);
-                        self.forward.retain(|p| *p != page);
+                        self.back.retain(|s| s.page != page);
+                        self.forward.retain(|s| s.page != page);
                     }
                     Edit::Put { id, .. } => {
                         // Not under the pointer of who's taking several out.

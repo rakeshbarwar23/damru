@@ -244,7 +244,7 @@ impl App {
             self.player.set_speed(speed);
         }
         let Swipe::Turn(x) = self.gestures.swipe else { return };
-        let there = if x > 0.0 { self.fullscreen || self.watching || self.settings_open || !self.back.is_empty() } else { !self.forward.is_empty() };
+        let there = if x > 0.0 { self.can_go_back() } else { !self.forward.is_empty() };
         if !there {
             return;
         }

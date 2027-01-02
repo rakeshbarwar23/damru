@@ -8,6 +8,7 @@ pub enum Link {
     Video { id: String, start: Option<u32> },
     /// A channel's page, by its id or its "@handle".
     Channel(String),
+    Playlist(String),
 }
 
 /// A video's page on YouTube.
@@ -44,6 +45,7 @@ fn parse_one(word: &str) -> Option<Link> {
         ("youtu.be", id) => video(id, start),
         ("youtube.com" | "music.youtube.com", "watch") => video(param("v")?, start),
         ("youtube.com" | "music.youtube.com" | "youtube-nocookie.com", "live" | "embed") => video(second, start),
+        ("youtube.com" | "music.youtube.com", "playlist") => param("list").filter(|l| l.len() > 2 && is_id(l)).map(|l| Link::Playlist(l.to_owned())),
         ("youtube.com", "shorts") => (second.len() == 11 && is_id(second)).then(|| Link::Short(second.to_owned())),
         ("youtube.com", "channel") => (second.starts_with("UC") && is_id(second)).then(|| Link::Channel(second.to_owned())),
         ("youtube.com", at) if at.len() > 1 && at.strip_prefix('@').is_some_and(|h| h.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.%".contains(&b))) => Some(Link::Channel(at.to_owned())),

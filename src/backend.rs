@@ -37,10 +37,11 @@ pub enum Req {
     Feed { ids: Vec<String>, all: bool },
     /// A search's or a channel's videos; `more`: the next of them, and whose channel it is.
     List { page: Page, more: Option<String>, whose: Option<browse::Channel>, ask: u64 },
-    /// `id` may be played next: its stream is got ready. Nothing answers.
-    Warm { id: String },
-    /// `id`'s stream, for the player to load before it's asked for: the next Short all but surely is.
-    Ahead { id: String },
+    /// `id`'s stream, for the player to load before it's asked for: the next Short all but surely
+    /// is, and a video pointed at may be. `sizes`: with the list of those it comes in.
+    Ahead { id: String, sizes: bool },
+    /// What the search box may go on to, for what's typed in it.
+    Suggest { typed: String },
     /// What these Shorts are called.
     Names { ids: Vec<String> },
     /// Some of the mix `id`, around `video`.
@@ -94,7 +95,9 @@ pub enum SaidAccount {
 }
 
 pub enum Resp {
-    Ahead { id: String, found: Option<Box<yt::Stream>> },
+    /// `list`: the sizes it comes in, if they were asked for.
+    Ahead { id: String, found: Option<Box<yt::Stream>>, list: Option<String> },
+    Suggest { typed: String, found: Vec<String> },
     /// By id: the title, and whose it is.
     Names(Vec<(String, String, String)>),
     /// Its name and what's in it, asked for around `video`.
@@ -183,6 +186,7 @@ struct Ready {
     id: String,
     since: Instant,
     stream: Arc<tokio::sync::OnceCell<yt::Stream>>,
+    sizes: Arc<tokio::sync::OnceCell<(Vec<yt::Quality>, String)>>,
 }
 
 impl Backend {
@@ -196,7 +200,17 @@ impl Backend {
         }
         let session = Session::new(&data_dir);
         let care = Arc::new(Mutex::new(Care::load(&data_dir)));
-        Ok(Self { rt: Arc::new(rt), tx, wake, data_dir, visitor: Default::default(), session, ready: Default::default(), care, shorts_plain: Default::default() })
+        let b = Self { rt: Arc::new(rt), tx, wake, data_dir, visitor: Default::default(), session, ready: Default::default(), care, shorts_plain: Default::default() };
+        // The first video needs it, which is then a round trip sooner there.
+        if !cfg!(test) {
+            let early = b.clone();
+            b.spawn(async move {
+                if let Err(e) = early.visitor().await {
+                    log::debug!("visitor: {e:#}");
+                }
+            });
+        }
+        Ok(b)
     }
 
     pub fn data_dir(&self) -> &Path {
@@ -230,7 +244,7 @@ impl Backend {
                     Resp::Video { ask, found }
                 }
                 Req::Qualities { hls, ask } => {
-                    let found = yt::qualities(&b.http(), &hls).await.map_err(|e| said("qualities", &e)).unwrap_or_default();
+                    let found = b.sizes(&hls).await.map_err(|e| said("qualities", &e)).unwrap_or_default();
                     Resp::Qualities { ask, found: found.0, list: found.1 }
                 }
                 Req::Lines { track, ask } => {
@@ -260,7 +274,7 @@ impl Backend {
                     use futures_util::StreamExt as _;
                     let http = &b.http();
                     let each = ids.into_iter().map(|id| async move {
-                        let found = browse::channel(http, &id, false, None, None).await.map_err(|e| said("feed", &e));
+                        let found = browse::channel(http, &id, browse::Tab::Videos, None, None).await.map_err(|e| said("feed", &e));
                         (id, found)
                     });
                     Resp::Feed { all, found: futures_util::stream::iter(each).buffer_unordered(FEED_AT_ONCE).collect().await }
@@ -268,14 +282,17 @@ impl Backend {
                 Req::List { page, more, whose, ask } => {
                     let (http, turn) = (b.http(), b.session.turn());
                     let found = match &page {
-                        Page::Search(q) => browse::search(&http, q, more.as_deref()).await,
+                        Page::Search(q, sift) => browse::search(&http, q, *sift, more.as_deref()).await,
                         Page::Shelf(shelf) => b.session.shelf(&http, *shelf, more.as_deref()).await,
                         Page::Online(id) => b.session.playlist(&http, id, more.as_deref()).await,
-                        Page::Channel(key) => browse::channel(&http, key, false, more.as_deref(), whose.as_ref()).await,
-                        Page::ChannelShorts(key) => browse::channel(&http, key, true, more.as_deref(), whose.as_ref()).await,
+                        Page::Channel(key) => browse::channel(&http, key, browse::Tab::Videos, more.as_deref(), whose.as_ref()).await,
+                        Page::ChannelShorts(key) => browse::channel(&http, key, browse::Tab::Shorts, more.as_deref(), whose.as_ref()).await,
+                        Page::ChannelLive(key) => browse::channel(&http, key, browse::Tab::Live, more.as_deref(), whose.as_ref()).await,
+                        Page::ChannelPlaylists(key) => browse::channel(&http, key, browse::Tab::Playlists, more.as_deref(), whose.as_ref()).await,
+                        Page::ChannelSearch(key, q) => browse::channel(&http, key, browse::Tab::Search(q), more.as_deref(), whose.as_ref()).await,
                         Page::Topic(_, token) => b.session.topic(&http, more.as_deref().unwrap_or(token)).await,
                         Page::Charts { hyped } => browse::charts(&http, *hyped).await,
-                        Page::Chart { id, .. } => browse::playlist(&http, id, more.as_deref()).await,
+                        Page::Chart { id, .. } | Page::Public { id, .. } => browse::playlist(&http, id, more.as_deref()).await,
                         Page::Shorts => {
                             // Once refused, it isn't tried before each part: that doubles the wait.
                             let mine = if b.session.on() && !b.shorts_plain.load(Relaxed) { b.session.shorts(&http, more.as_deref()).await.map_err(|e| log::warn!("shorts, signed in: {e:#}")).ok() } else { None };
@@ -294,13 +311,21 @@ impl Backend {
                     }
                     Resp::List { page, ask, found: found.map_err(|e| said("list", &e)) }
                 }
-                Req::Ahead { id } => {
+                Req::Suggest { typed } => {
+                    let found = browse::suggest(&b.http(), &typed).await.map_err(|e| log::debug!("suggestions: {e:#}")).unwrap_or_default();
+                    Resp::Suggest { typed, found }
+                }
+                Req::Ahead { id, sizes } => {
                     // Counted like any other. Unanswered, it's asked for once it's gone to.
                     if !b.may_ready(&id) {
                         return;
                     }
                     let found = b.video(&id).await.map_err(|e| log::debug!("not got ready: {e:#}")).ok().map(Box::new);
-                    Resp::Ahead { id, found }
+                    let list = match found.as_ref().filter(|_| sizes) {
+                        Some(s) => b.sizes(&s.hls).await.map_err(|e| log::debug!("sizes: {e:#}")).ok().map(|s| s.1),
+                        None => None,
+                    };
+                    Resp::Ahead { id, found, list }
                 }
                 Req::Names { ids } => {
                     use futures_util::StreamExt as _;
@@ -323,15 +348,6 @@ impl Backend {
                 Req::Offers { id } => {
                     let found = b.offers(&id).await.map_err(|e| said("download", &e));
                     Resp::Offers { id, found }
-                }
-                Req::Warm { id } => {
-                    if !b.may_ready(&id) {
-                        return;
-                    }
-                    if let Err(e) = b.video(&id).await {
-                        log::debug!("not got ready: {e:#}");
-                    }
-                    return;
                 }
                 Req::Account(ask) => {
                     let turn = b.session.turn();
@@ -472,7 +488,7 @@ impl Backend {
                 Some(r) => r.stream.clone(),
                 None => {
                     let stream = Arc::default();
-                    ready.push(Ready { id: id.to_owned(), since: Instant::now(), stream: Arc::clone(&stream) });
+                    ready.push(Ready { id: id.to_owned(), since: Instant::now(), stream: Arc::clone(&stream), sizes: Arc::default() });
                     if ready.len() > READY {
                         ready.remove(0);
                     }
@@ -494,19 +510,28 @@ impl Backend {
         Ok(all)
     }
 
+    async fn visitor(&self) -> anyhow::Result<String> {
+        let mut kept = self.visitor.lock().await;
+        Ok(match &*kept {
+            Some(v) => v.clone(),
+            None => kept.insert(yt::visitor(&self.http()).await?).clone(),
+        })
+    }
+
+    /// The sizes the stream at `hls` comes in, asked for once.
+    async fn sizes(&self, hls: &str) -> anyhow::Result<(Vec<yt::Quality>, String)> {
+        let cell = self.ready.lock().unwrap().iter().find(|r| r.stream.get().is_some_and(|s| s.hls == hls)).map(|r| Arc::clone(&r.sizes)).unwrap_or_default();
+        let http = self.http();
+        cell.get_or_try_init(|| yt::qualities(&http, hls)).await.cloned()
+    }
+
     async fn ask_video(&self, id: &str) -> anyhow::Result<yt::Stream> {
         // Asked again and again, it only refuses for longer.
         if self.care.lock().unwrap().quiet(SystemTime::now(), PAUSE) {
             return Err(yt::Bot.into());
         }
         let http = self.http();
-        let visitor = {
-            let mut kept = self.visitor.lock().await;
-            match &*kept {
-                Some(v) => v.clone(),
-                None => kept.insert(yt::visitor(&http).await?).clone(),
-            }
-        };
+        let visitor = self.visitor().await?;
         let found = yt::resolve(&http, &visitor, id).await;
         if found.as_ref().is_err_and(|e| e.is::<yt::Bot>()) {
             self.care.lock().unwrap().refuse(SystemTime::now(), &self.data_dir);

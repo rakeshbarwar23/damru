@@ -171,7 +171,7 @@ impl App {
     /// Plays `v` where the last one did: in the corner or the mini player, not brought up.
     pub(super) fn play_quietly(&mut self, v: Video) {
         let (watching, settings) = (self.watching, self.settings_open);
-        self.play(v, None);
+        self.play_here(v, None);
         (self.watching, self.settings_open) = (watching, settings);
     }
 

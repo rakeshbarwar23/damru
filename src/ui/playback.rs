@@ -58,11 +58,23 @@ impl App {
             Link::Video { id, start } => self.play(Video { id, ..Default::default() }, start),
             Link::Short(id) => self.play(Video { thumbs: crate::browse::thumbs(&id), id, short: true, ..Default::default() }, None),
             Link::Channel(key) => self.go(super::Page::Channel(key)),
+            Link::Playlist(id) => self.go(super::Page::Public { id, name: crate::tr!("playlist").to_owned() }),
         }
     }
 
-    /// Plays `video` from `start`, in place of what plays. Its details come with the answer.
-    pub(super) fn play(&mut self, mut video: Video, start: Option<u32>) {
+    /// Plays `video` from `start`, in place of what plays, and brings it up. Back comes to where
+    /// it was picked; going from Short to Short isn't going anywhere.
+    pub(super) fn play(&mut self, video: Video, start: Option<u32>) {
+        let from = self.spot();
+        let on = from.video.as_ref().is_some_and(|v| v.id == video.id || v.short && video.short);
+        if !on {
+            self.leave(from);
+        }
+        self.play_here(video, start);
+    }
+
+    /// [`App::play`], with Back left as it is. Its details come with the answer.
+    pub(super) fn play_here(&mut self, mut video: Video, start: Option<u32>) {
         self.mix_for(&mut video);
         if let Some(last) = self.viewing_over() {
             self.backend.request(Req::Account(last));
@@ -74,9 +86,9 @@ impl App {
             self.player.stop();
         }
         if !video.short {
-            self.player.clear_aside();
+            self.player.clear_aside(&video.id);
         }
-        self.player.set_hurried(video.short);
+        self.player.set_hurried(if video.short { 0.8 } else { 1.5 });
         // Again after an error, it's the same one.
         if self.current_id() != Some(video.id.as_str()) {
             self.gone_by();
@@ -88,6 +100,7 @@ impl App {
         self.wide_reading = false;
         let start = start.or_else(|| Self::resume_at(&video));
         self.asks += 1;
+        (self.timed, self.lines_seen) = (Some(std::time::Instant::now()), 0);
         self.asked = Some((self.asks, start.map(|s| Duration::from_secs(s.into()))));
         self.found = None;
         self.video_error = None;
@@ -143,7 +156,8 @@ impl App {
                 }
                 Resp::Account(said) => self.on_account(said),
                 Resp::Offers { id, found } => self.saving.on_offers(&id, found),
-                Resp::Ahead { id, found } => self.on_ahead(&id, found),
+                Resp::Ahead { id, found, list } => self.on_ahead(&id, found, list),
+                Resp::Suggest { typed, found } => self.suggest.on(typed, found),
                 Resp::Names(found) => self.on_names(found),
                 Resp::Mix { id, video, found } => self.on_mix(&id, &video, found),
                 Resp::Colours { url, found } => self.glow.on_colours(url, found),
@@ -167,6 +181,16 @@ impl App {
         }
         self.load_next(frame);
         self.player.tick();
+        if let Some((w, h)) = self.player.picture().filter(|_| self.playing()) {
+            // How soon, for the log: what makes videos start slowly is found by it.
+            if let Some(t) = self.timed.take() {
+                log::info!("player: plays after {} ms", t.elapsed().as_millis());
+            }
+            let lines = crate::yt::lines(w, h);
+            if std::mem::replace(&mut self.lines_seen, lines) != lines {
+                log::info!("player: {lines} lines at {:.1} s", self.shown_position());
+            }
+        }
         if let Err(e) = self.player.refresh(frame) {
             log::warn!("player: {e}");
             self.video_error = Some(e);

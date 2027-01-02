@@ -135,8 +135,8 @@ impl App {
             self.page = Page::Home;
         }
         let gone = |p: &Page| matches!(p, Page::Shelf(_) | Page::Online(_));
-        self.back.retain(|p| !gone(p));
-        self.forward.retain(|p| !gone(p));
+        self.back.retain(|s| !gone(&s.page));
+        self.forward.retain(|s| !gone(&s.page));
     }
 
     /// Follows here every channel subscribed to there.

@@ -11,16 +11,32 @@ pub struct Variant {
     pub id: &'static str,
     /// Its name in the app's language; looked up when shown, once the language is picked.
     label: fn() -> &'static str,
-    /// A 256 px PNG, drawn to its edges (its SVG is beside it).
+    /// A 256 px PNG, drawn to its edges.
     pub png: &'static [u8],
+    /// The same with a thicker cord and bigger beads, for sizes up to `SMALL`.
+    small: Option<&'static [u8]>,
 }
 
+/// The glass icons, each with its small drawing.
 macro_rules! variant {
     ($id:literal, $label:expr) => {
-        Variant { id: $id, label: $label, png: include_bytes!(concat!("../assets/icon/", $id, ".png")) }
+        Variant {
+            id: $id,
+            label: $label,
+            png: include_bytes!(concat!("../assets/icon/", $id, ".png")),
+            small: Some(include_bytes!(concat!("../assets/icon/", $id, "-small.png"))),
+        }
     };
 }
 
+/// The first, flat icons (each one's SVG is beside it).
+macro_rules! flat {
+    ($id:literal, $label:expr) => {
+        Variant { id: $id, label: $label, png: include_bytes!(concat!("../assets/icon/", $id, ".png")), small: None }
+    };
+}
+
+/// The default, and the icon the bundle is built with.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const CLASSIC: &str = "classic";
 
@@ -30,6 +46,11 @@ pub static ALL: &[Variant] = &[
     variant!("ocean", || crate::tr!("app-icon-ocean")),
     variant!("violet", || crate::tr!("app-icon-violet")),
     variant!("paper", || crate::tr!("app-icon-paper")),
+    flat!("flat-classic", || crate::tr!("app-icon-flat-classic")),
+    flat!("flat-graphite", || crate::tr!("app-icon-flat-graphite")),
+    flat!("flat-ocean", || crate::tr!("app-icon-flat-ocean")),
+    flat!("flat-violet", || crate::tr!("app-icon-flat-violet")),
+    flat!("flat-paper", || crate::tr!("app-icon-flat-paper")),
 ];
 
 pub fn get(id: &str) -> &'static Variant {
@@ -43,7 +64,8 @@ impl Variant {
 
     /// Pixels at `size` px.
     pub fn rgba(&self, size: u32) -> Option<image::RgbaImage> {
-        let img = image::load_from_memory(self.png).ok()?.into_rgba8();
+        let png = self.small.filter(|_| size <= SMALL).unwrap_or(self.png);
+        let img = image::load_from_memory(png).ok()?.into_rgba8();
         Some(if img.width() == size { img } else { image::imageops::resize(&img, size, size, image::imageops::FilterType::Lanczos3) })
     }
 
@@ -56,6 +78,8 @@ impl Variant {
     }
 }
 
+/// Up to this many pixels the cord of the full drawing fades away.
+const SMALL: u32 = 48;
 const ICON_CANVAS: u32 = 256;
 /// Apple's icon grid puts the body at about 80% of the canvas (824 of 1024 px).
 const DOCK_BODY: u32 = 208;
@@ -147,6 +171,21 @@ mod tests {
             assert!(v.icon_data().is_some());
         }
         assert_eq!(get("nonsense").id, CLASSIC);
+    }
+
+    #[test]
+    fn the_glass_icon_is_the_default_and_the_flat_ones_stay() {
+        let dir = std::env::temp_dir().join(format!("damru-icon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!((load(&dir), ALL[0].id), (CLASSIC, CLASSIC));
+        assert!(get(CLASSIC).small.is_some());
+        for id in ["classic", "graphite", "ocean", "violet", "paper"] {
+            let flat = format!("flat-{id}");
+            save(&dir, &flat);
+            assert_eq!(load(&dir), flat);
+            assert_ne!(get(&flat).png, get(id).png);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

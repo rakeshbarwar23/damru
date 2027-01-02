@@ -383,7 +383,7 @@ impl<W: std::io::Write> std::io::Write for Private<W> {
 fn init_logging() {
     let mut builder = env_logger::Builder::from_env(
         // A test build can be made more talkative: FLICK_DEFAULT_LOG=warn,flick=debug cargo build.
-        env_logger::Env::default().default_filter_or(option_env!("FLICK_DEFAULT_LOG").unwrap_or("warn,flick=info")),
+        env_logger::Env::default().default_filter_or(option_env!("FLICK_DEFAULT_LOG").unwrap_or("warn,damru=info")),
     );
     if let Some(path) = log_file_path() {
         if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {

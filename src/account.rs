@@ -509,7 +509,7 @@ fn nonce() -> String {
 }
 
 pub fn read_playlists(answer: &Value) -> Vec<Playlist> {
-    let newer = find(answer, "lockupViewModel").into_iter().filter(|v| v["contentType"] == "LOCKUP_CONTENT_TYPE_PLAYLIST").filter_map(|v| {
+    let newer = find(answer, "lockupViewModel").into_iter().filter(|v| ["LOCKUP_CONTENT_TYPE_PLAYLIST", "LOCKUP_CONTENT_TYPE_COURSE", "LOCKUP_CONTENT_TYPE_PODCAST"].iter().any(|t| v["contentType"] == *t)).filter_map(|v| {
         let count = find(&v["contentImage"], "thumbnailBadgeViewModel").iter().find_map(|b| b["text"].as_str()).unwrap_or_default().to_owned();
         let picture = find(&v["contentImage"], "image").iter().find_map(|i| crate::browse::image(i));
         Some(Playlist { id: v["contentId"].as_str()?.to_owned(), name: text(&v["metadata"]["lockupMetadataViewModel"]["title"]), count, picture, has: false })

@@ -592,7 +592,7 @@ fn run_command(app: &mut App, ctx: &egui::Context, cmd: Command) {
     }
     match cmd {
         Command::Go(page) => app.actions.push(Action::Go(page)),
-        Command::Search(q) => app.actions.push(Action::Go(Page::Search(q))),
+        Command::Search(q) => app.actions.push(Action::Go(Page::Search(q, Default::default()))),
         Command::Watch => app.actions.push(Action::Watch(true)),
         Command::Setting(tab, name) => {
             // Going there clears Settings' search, so this comes after.

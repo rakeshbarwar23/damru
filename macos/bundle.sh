@@ -27,7 +27,9 @@ trap 'rm -rf "$tmp"' EXIT
 set="$tmp/damru.iconset"
 mkdir "$set"
 for spec in 16:16x16 32:16x16@2x 32:32x32 64:32x32@2x 128:128x128 256:128x128@2x 256:256x256 512:256x256@2x 512:512x512 1024:512x512@2x; do
-    sips -z "${spec%%:*}" "${spec%%:*}" assets/icon/app-1024.png --out "$set/icon_${spec#*:}.png" >/dev/null
+    # The smallest have a drawing of their own, with a thicker cord and bigger beads.
+    case "$spec" in 16:*|32:*) art=assets/icon/app-small.png ;; *) art=assets/icon/app-1024.png ;; esac
+    sips -z "${spec%%:*}" "${spec%%:*}" "$art" --out "$set/icon_${spec#*:}.png" >/dev/null
 done
 iconutil -c icns "$set" -o "$app/Contents/Resources/damru.icns"
 # With an Apple certificate (free: Xcode, Settings, Accounts, Manage Certificates, + Apple

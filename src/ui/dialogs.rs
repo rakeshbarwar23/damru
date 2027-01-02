@@ -50,8 +50,8 @@ impl App {
                             self.page = Page::Playlists;
                         }
                         // Not to be come back to.
-                        self.back.retain(|p| *p != Page::Playlist(id));
-                        self.forward.retain(|p| *p != Page::Playlist(id));
+                        self.back.retain(|s| s.page != Page::Playlist(id));
+                        self.forward.retain(|s| s.page != Page::Playlist(id));
                     }
                     Some(false) => {}
                     None => self.dialog = Some(Dialog::DeletePlaylist(Which::Here(id))),

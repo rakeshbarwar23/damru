@@ -246,8 +246,9 @@ pub fn plain(list: &str) -> (String, Vec<(u32, u32)>) {
 
 /// `list` cut down to its VP9 sizes, for more than [`PLAIN`] lines, and how many it then has:
 /// the most that isn't over `wanted`. The Mac's player settles on one way of coding as it
-/// starts, and left to itself takes H.264, which ends at 1080p. `eased`: the smaller sizes
-/// stay in too, for a network that can't keep up.
+/// starts, and left to itself takes H.264, which ends at 1080p. It starts with 1080p, which is
+/// there in a moment, and goes up from it. `eased`: the smaller sizes stay in too, for a network
+/// that can't keep up.
 pub fn sharp(list: &str, wanted: u32, eased: bool) -> Option<(u32, String)> {
     use crate::downloads::attr;
     struct Size<'a> {
@@ -282,12 +283,12 @@ pub fn sharp(list: &str, wanted: u32, eased: bool) -> Option<(u32, String)> {
     let most = |hdr: bool| sizes.iter().filter(|s| s.hdr == hdr && s.lines <= wanted && s.lines > PLAIN).map(|s| s.lines).max();
     // HDR only if there's nothing else.
     let (hdr, top) = most(false).map(|l| (false, l)).or_else(|| most(true).map(|l| (true, l)))?;
-    sizes.retain(|s| s.hdr == hdr && if eased { s.lines <= top } else { s.lines == top });
+    sizes.retain(|s| s.hdr == hdr && s.lines <= top && (eased || s.lines >= PLAIN));
     // The first is what it starts with.
     sizes.sort_by_key(|s| std::cmp::Reverse((s.lines, s.rate)));
-    if eased {
-        // From the middle, or it would stop at once again.
-        let from = sizes.iter().position(|s| s.lines <= 720).unwrap_or(0);
+    // From the middle: the largest takes long to begin, and would stop at once again where it has.
+    let from = sizes.iter().position(|s| s.lines <= if eased { 720 } else { PLAIN }).unwrap_or(0);
+    if from > 0 {
         sizes[..=from].rotate_right(1);
     }
     let sizes = sizes.iter().flat_map(|s| [s.tag, s.url]);
@@ -339,9 +340,9 @@ mod tests {
         let list = [head.to_owned(), size("avc1.64", "1920x1080", "https://v/h1080"), size("vp09.00.40", "1280x720", "https://v/720"), size("vp09.00.41", "1920x1080", "https://v/1080"), size("vp09.00.50", "2560x1440", "https://v/1440"), size("vp09.00.50", "3840x2160", "https://v/2160"), size("vp09.02.51", "3840x2160", "https://v/hdr")].concat();
         let urls = |l: &str| l.lines().filter(|l| !l.starts_with('#')).map(|u| u.rsplit('/').next().unwrap().to_owned()).collect::<Vec<_>>();
         let (lines, only) = sharp(&list, 2160, false).unwrap();
-        assert_eq!((lines, urls(&only)), (2160, vec!["2160".to_owned()]));
+        assert_eq!((lines, urls(&only)), (2160, ["1080", "2160", "1440"].map(str::to_owned).to_vec()));
         assert!(only.starts_with(head));
-        assert_eq!(urls(&sharp(&list, 1440, false).unwrap().1), ["1440"]);
+        assert_eq!(urls(&sharp(&list, 1440, false).unwrap().1), ["1080", "1440"]);
         assert_eq!(urls(&sharp(&list, 2160, true).unwrap().1), ["720", "2160", "1440", "1080"]);
         assert_eq!(sharp(&list, 1080, false), None);
         // No VP9, only HDR, and a list that needs its own address.

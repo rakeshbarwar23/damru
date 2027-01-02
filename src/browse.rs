@@ -15,8 +15,57 @@ use crate::yt::post;
 
 /// The "Videos" tab of a channel's page.
 const TAB_VIDEOS: &str = "EgZ2aWRlb3PyBgQKAjoA";
-/// And its "Shorts" tab.
+/// Its "Shorts", "Live" and "Playlists" tabs, and the search in it.
 const TAB_SHORTS: &str = "EgZzaG9ydHPyBgUKA5oBAA==";
+const TAB_LIVE: &str = "EgdzdHJlYW1z8gYECgJ6AA==";
+const TAB_PLAYLISTS: &str = "EglwbGF5bGlzdHPyBgoKCEIGCgIQaCIA";
+const TAB_SEARCH: &str = "EgZzZWFyY2jyBgQKAloA";
+
+/// A part of a channel's page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Tab<'a> {
+    Videos,
+    Shorts,
+    Live,
+    Playlists,
+    /// What's in it for these words.
+    Search(&'a str),
+}
+
+/// What a search is narrowed to, as YouTube numbers it; 0 is anything.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Sift {
+    /// 1 videos, 2 channels, 3 playlists, 9 Shorts, and [`Sift::LIVE`].
+    pub kind: u8,
+    /// Put up 2 today, 3 this week, 4 this month, 5 this year.
+    pub when: u8,
+    /// 4 under 3 minutes, 5 up to 20, 2 over.
+    pub long: u8,
+    /// The most watched first.
+    pub popular: bool,
+}
+
+impl Sift {
+    /// What's on now, which YouTube has as a feature rather than a kind.
+    pub const LIVE: u8 = 100;
+
+    /// As the site's own addresses have it: a small protobuf message in base64.
+    fn params(self) -> Option<String> {
+        use base64::Engine as _;
+        let mut inner = Vec::new();
+        for (field, v) in [(0x08, self.when), (0x10, if self.kind == Self::LIVE { 0 } else { self.kind }), (0x18, self.long), (0x40, u8::from(self.kind == Self::LIVE))] {
+            if v > 0 {
+                inner.extend([field, v]);
+            }
+        }
+        let mut all = if self.popular { vec![0x08, 3] } else { Vec::new() };
+        if !inner.is_empty() {
+            all.extend([0x12, inner.len() as u8]);
+            all.extend(inner);
+        }
+        (!all.is_empty()).then(|| base64::engine::general_purpose::STANDARD.encode(all))
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Channel {
@@ -27,8 +76,10 @@ pub struct Channel {
     /// As YouTube puts it: "@Blender · 1.26M subscribers · 1.5K videos".
     pub meta: String,
     pub about: String,
-    /// It has a "Shorts" tab.
+    /// It has a "Shorts" tab, and the others.
     pub shorts: bool,
+    pub live: bool,
+    pub playlists: bool,
 }
 
 /// Some of a list; `more` asks for the next part.
@@ -42,6 +93,12 @@ pub struct Listing {
     pub shelves: Vec<(String, Vec<Video>)>,
     pub charts: Vec<(String, Vec<Playlist>)>,
     pub channels: Vec<Channel>,
+    /// A search's playlists, or a channel's.
+    pub playlists: Vec<Playlist>,
+    /// The orders a channel's videos can be in, and what asks for each; the first is the one they come in.
+    pub sorts: Vec<(String, String)>,
+    /// What YouTube searched for instead, taking the words for a slip.
+    pub instead: Option<String>,
     pub more: Option<String>,
     /// On a channel's own page, whose it is.
     pub channel: Option<Channel>,
@@ -84,15 +141,35 @@ pub fn body(mut ask: Value) -> Value {
     ask
 }
 
-pub async fn search(http: &reqwest::Client, query: &str, more: Option<&str>) -> anyhow::Result<Listing> {
-    let ask = more.map_or_else(|| json!({"query": query}), |c| json!({"continuation": c}));
-    Ok(listing(&post(http, "search", &body(ask)).await?, None))
+pub async fn search(http: &reqwest::Client, query: &str, sift: Sift, more: Option<&str>) -> anyhow::Result<Listing> {
+    let ask = more.map_or_else(|| json!({"query": query, "params": sift.params()}), |c| json!({"continuation": c}));
+    Ok(read_search(&post(http, "search", &body(ask)).await?))
 }
 
-/// A channel's videos, or its Shorts, the newest first. `key`: its id, or its "@handle".
-pub async fn channel(http: &reqwest::Client, key: &str, shorts: bool, more: Option<&str>, known: Option<&Channel>) -> anyhow::Result<Listing> {
+fn read_search(answer: &Value) -> Listing {
+    let mut out = listing(answer, None);
+    out.playlists = read_lists(answer);
+    out.instead = find(answer, "showingResultsForRenderer").first().map(|r| text(&r["correctedQuery"])).filter(|q| !q.is_empty());
+    out
+}
+
+/// The playlists in `answer`, but for mixes, which are cards among the videos.
+fn read_lists(answer: &Value) -> Vec<Playlist> {
+    crate::account::read_playlists(answer).into_iter().filter(|p| !p.id.starts_with("RD")).collect()
+}
+
+/// How a search may go on that begins with `typed`.
+pub async fn suggest(http: &reqwest::Client, typed: &str) -> anyhow::Result<Vec<String>> {
+    let url = url::Url::parse_with_params(&format!("{}/complete/search", crate::yt::host("https://suggestqueries.google.com")), [("client", "firefox"), ("ds", "yt"), ("oe", "utf-8"), ("q", typed)])?;
+    let said = http.get(url).header("User-Agent", crate::yt::UA).timeout(std::time::Duration::from_secs(5)).send().await?.error_for_status()?.bytes().await?;
+    let said: Value = serde_json::from_slice(&said)?;
+    Ok(said[1].as_array().into_iter().flatten().filter_map(|s| s.as_str()).map(str::to_owned).collect())
+}
+
+/// A part of a channel, the newest first. `key`: its id, or its "@handle".
+pub async fn channel(http: &reqwest::Client, key: &str, tab: Tab<'_>, more: Option<&str>, known: Option<&Channel>) -> anyhow::Result<Listing> {
     if let Some(c) = more {
-        return Ok(listing(&post(http, "browse", &body(json!({"continuation": c}))).await?, known));
+        return Ok(read_channel(&post(http, "browse", &body(json!({"continuation": c}))).await?, known, tab));
     }
     let id = if key.starts_with('@') {
         let found = post(http, "navigation/resolve_url", &body(json!({"url": format!("https://www.youtube.com/{key}")}))).await?;
@@ -100,11 +177,34 @@ pub async fn channel(http: &reqwest::Client, key: &str, shorts: bool, more: Opti
     } else {
         key.to_owned()
     };
-    let answer = post(http, "browse", &body(json!({"browseId": id, "params": if shorts { TAB_SHORTS } else { TAB_VIDEOS }}))).await?;
+    let params = match tab {
+        Tab::Videos => TAB_VIDEOS,
+        Tab::Shorts => TAB_SHORTS,
+        Tab::Live => TAB_LIVE,
+        Tab::Playlists => TAB_PLAYLISTS,
+        Tab::Search(_) => TAB_SEARCH,
+    };
+    let mut ask = json!({"browseId": id, "params": params});
+    if let Tab::Search(q) = tab {
+        ask["query"] = q.into();
+    }
+    let answer = post(http, "browse", &body(ask)).await?;
     let whose = channel_info(&answer, &id);
-    let mut found = listing(&answer, Some(&whose));
+    let mut found = read_channel(&answer, Some(&whose), tab);
     found.channel = Some(whose);
     Ok(found)
+}
+
+fn read_channel(answer: &Value, whose: Option<&Channel>, tab: Tab) -> Listing {
+    let mut out = listing(answer, whose);
+    if matches!(tab, Tab::Playlists | Tab::Search(_)) {
+        out.playlists = read_lists(answer);
+    }
+    if !matches!(tab, Tab::Playlists) {
+        let chips = find(answer, "chipViewModel");
+        out.sorts = chips.iter().filter_map(|c| Some((c["text"].as_str()?.to_owned(), find(&c["tapCommand"], "continuationCommand").first()?["token"].as_str()?.to_owned()))).collect();
+    }
+    out
 }
 
 /// The page of YouTube's charts, and the tab of it with the music's.
@@ -445,8 +545,9 @@ fn lockup(v: &Value, whose: Option<&Channel>) -> Option<Video> {
 }
 
 fn channel_info(answer: &Value, id: &str) -> Channel {
-    let shorts = find(answer, "tabRenderer").iter().any(|t| t["title"] == "Shorts");
-    let mut c = Channel { id: id.to_owned(), shorts, ..Default::default() };
+    let tabs = find(answer, "tabRenderer");
+    let has = |name: &str| tabs.iter().any(|t| t["title"] == name);
+    let mut c = Channel { id: id.to_owned(), shorts: has("Shorts"), live: has("Live"), playlists: has("Playlists"), ..Default::default() };
     if let Some(h) = find(answer, "pageHeaderViewModel").first() {
         c.name = text(&h["title"]);
         c.avatar = find(&h["image"], "image").iter().find_map(|i| image(i));
@@ -581,6 +682,29 @@ mod tests {
         assert_eq!((l.channels[0].meta.as_str(), l.channels[0].avatar.as_deref()), ("@Blender · 1M subscribers", Some("https://yt3.ggpht.com/a")));
         assert_eq!(l.more.as_deref(), Some("next"));
         assert_eq!(l.shorts.iter().map(|v| (v.id.as_str(), v.short)).collect::<Vec<_>>(), [("short", true), ("short2", true)]);
+    }
+
+    #[test]
+    fn a_search_is_narrowed_as_the_site_does() {
+        let of = |kind, when, long, popular| Sift { kind, when, long, popular }.params().unwrap_or_default();
+        assert_eq!([of(0, 0, 0, false), of(1, 0, 0, false), of(3, 0, 0, false), of(0, 2, 0, false), of(0, 0, 4, false), of(Sift::LIVE, 0, 0, false), of(0, 0, 0, true)], ["", "EgIQAQ==", "EgIQAw==", "EgIIAg==", "EgIYBA==", "EgJAAQ==", "CAM="]);
+    }
+
+    #[test]
+    fn a_search_has_playlists_and_what_it_took_the_words_for() {
+        let list = |id: &str| json!({"lockupViewModel": {"contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST", "contentId": id, "metadata": {"lockupMetadataViewModel": {"title": {"content": "L"}}}}});
+        let l = read_search(&json!([list("PLx"), list("RDx"), {"showingResultsForRenderer": {"correctedQuery": {"runs": [{"text": "blender "}, {"text": "tutorial"}]}}}]));
+        assert_eq!(l.playlists.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["PLx"]);
+        assert_eq!(l.instead.as_deref(), Some("blender tutorial"));
+    }
+
+    #[test]
+    fn a_channel_says_its_tabs_and_orders() {
+        let chip = |name: &str| json!({"chipViewModel": {"text": name, "tapCommand": {"innertubeCommand": {"continuationCommand": {"token": format!("t-{name}")}}}}});
+        let answer = json!([{"tabRenderer": {"title": "Live"}}, {"tabRenderer": {"title": "Playlists"}}, chip("Latest"), chip("Popular")]);
+        let c = channel_info(&answer, "UCx");
+        assert!(c.live && c.playlists && !c.shorts);
+        assert_eq!(read_channel(&answer, Some(&c), Tab::Videos).sorts[1], ("Popular".to_owned(), "t-Popular".to_owned()));
     }
 
     #[test]

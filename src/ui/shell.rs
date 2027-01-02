@@ -652,7 +652,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui, drawer: bool) {
         }
     };
     // Over a video there's no search box: its row opens the one with everything.
-    let search = Page::Search(String::new());
+    let search = Page::Search(String::new(), Default::default());
     if drawer {
         nav(ui, icon::SEARCH, crate::tr!("search"), search.clone(), false, &mut go_to);
     }
@@ -916,11 +916,21 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
         }
         #[cfg(target_os = "macos")]
         ui.add_space((36.0 + ui.spacing().item_spacing.x) * sidebar_collapse(app, ui.ctx()));
-        let back = icon_button(ui, icon::CHEVRON_LEFT, 20.0, crate::tr!("nav-back"), false);
+        let step = |ui: &mut Ui, glyph: char, name: &str, on: bool| {
+            // Nowhere to go: there, but faint.
+            ui.scope(|ui| {
+                if !on {
+                    ui.set_opacity(0.35);
+                }
+                icon_button(ui, glyph, 20.0, name, false)
+            })
+            .inner
+        };
+        let back = step(ui, icon::CHEVRON_LEFT, crate::tr!("nav-back"), app.can_go_back());
         if back.clicked() {
             app.nav_back(ui.ctx());
         }
-        if icon_button(ui, icon::CHEVRON_RIGHT, 20.0, crate::tr!("nav-forward"), false).clicked() {
+        if step(ui, icon::CHEVRON_RIGHT, crate::tr!("nav-forward"), !app.forward.is_empty()).clicked() {
             app.nav_forward();
         }
         if show_logo && cfg!(target_os = "macos") {
@@ -986,6 +996,7 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
         if app.search_focused && ui.input(|i| link::pasted(&i.events).is_some()) {
             app.search_text.clear();
         }
+        super::suggest::keys(app, ui);
         let hint = crate::tr!("home-search");
         let edit = ui.put(
             inner,
@@ -1016,6 +1027,7 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
         if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             app.open_typed();
         }
+        super::suggest::list(app, ui, rect);
         if app.buffering() {
             ui.add_space(10.0);
             widgets::loader(ui);

@@ -6,12 +6,12 @@ use super::pages::page_title;
 use super::widgets::{self, named};
 use super::{Action, App, Page, arrive};
 use crate::backend::Req;
-use crate::browse::{Channel, Listing};
+use crate::browse::{Channel, Listing, Sift};
 use crate::model::Video;
 use crate::theme::{self, icon};
 
 /// How many lists are kept for going back to.
-const KEPT: usize = 10;
+const KEPT: usize = 30;
 pub(super) const GAP: f32 = 18.0;
 /// Under a card's picture: two lines of title, the channel, and views and age.
 const CARD_TEXT: f32 = 92.0;
@@ -29,6 +29,8 @@ pub(super) struct List {
     ask: Option<u64>,
     /// When it was first asked for, on the app's clock.
     since: f64,
+    /// Which of its orders it's in.
+    pub sort: usize,
 }
 
 impl List {
@@ -86,6 +88,18 @@ impl App {
         self.backend.request(Req::List { page: page.clone(), more: l.got.more.clone(), whose: l.got.channel.clone(), ask });
     }
 
+    /// Has `page`'s list come in the order `which` of those it can be in.
+    pub(super) fn resort(&mut self, page: &Page, which: usize) {
+        let Some((_, l)) = self.lists.iter_mut().find(|(p, _)| p == page) else { return };
+        let Some((_, token)) = l.got.sorts.get(which).cloned() else { return };
+        // An answer still to come is for the order before.
+        l.ask = None;
+        l.sort = which;
+        (l.got.videos, l.got.shorts) = Default::default();
+        l.got.more = Some(token);
+        self.ask_list(page);
+    }
+
     pub(super) fn on_list(&mut self, page: &Page, ask: u64, found: Result<Listing, String>) {
         // One let go meanwhile, or asked for again.
         let Some((_, l)) = self.lists.iter_mut().find(|(p, l)| p == page && l.ask == Some(ask)) else { return };
@@ -100,7 +114,8 @@ impl App {
 impl Listing {
     /// `next` after what's here: none twice.
     fn add(&mut self, next: Listing) {
-        let had = self.videos.len() + self.shorts.len();
+        let count = |l: &Self| l.videos.len() + l.shorts.len() + l.channels.len() + l.playlists.len();
+        let had = count(self);
         for v in next.shorts {
             if !self.shorts.iter().any(|o| o.id == v.id) {
                 self.shorts.push(v);
@@ -116,7 +131,16 @@ impl Listing {
                 self.channels.push(c);
             }
         }
+        for p in next.playlists {
+            if !self.playlists.iter().any(|o| o.id == p.id) {
+                self.playlists.push(p);
+            }
+        }
         // The next part of a list has none of these.
+        if self.sorts.is_empty() {
+            self.sorts = next.sorts;
+        }
+        self.instead = self.instead.take().or(next.instead);
         if !next.topics.is_empty() {
             self.topics = next.topics;
         }
@@ -124,7 +148,7 @@ impl Listing {
         self.charts.extend(next.charts);
         self.channel = self.channel.take().or(next.channel);
         // A part with nothing new, but a next one: it could go on so for ever.
-        self.more = next.more.filter(|m| self.videos.len() + self.shorts.len() > had && self.more.as_ref() != Some(m));
+        self.more = next.more.filter(|m| count(self) > had && self.more.as_ref() != Some(m));
     }
 }
 
@@ -157,14 +181,23 @@ impl Pick {
     }
 }
 
-pub(super) fn search(app: &mut App, ui: &mut Ui, query: &str) {
-    let page = Page::Search(query.to_owned());
+pub(super) fn search(app: &mut App, ui: &mut Ui, query: &str, sift: Sift) {
+    let page = Page::Search(query.to_owned(), sift);
     page_title(ui, query);
+    ui.add_space(14.0);
+    if let Some(to) = sifts(ui, sift, app.shorts.show) {
+        app.actions.push(Action::Go(Page::Search(query.to_owned(), to)));
+    }
     ui.add_space(18.0);
     app.list(&page);
     let Some((_, l)) = app.lists.last() else { return };
+    if let Some(q) = &l.got.instead {
+        ui.label(RichText::new(crate::tr!("search-instead", words = q.as_str())).font(theme::regular(14.0)).color(theme::text_dim()));
+        ui.add_space(14.0);
+    }
     let mut pick = None;
-    let some: Vec<Channel> = l.got.channels.iter().take(3).cloned().collect();
+    // The channels asked for are all of them.
+    let some: Vec<Channel> = l.got.channels.iter().take(if sift.kind == 2 { usize::MAX } else { 3 }).cloned().collect();
     for c in &some {
         if ui.push_id(&c.id, |ui| channel_row(app, ui, c)).inner {
             pick = Some(Pick::Channel(c.id.clone()));
@@ -172,50 +205,79 @@ pub(super) fn search(app: &mut App, ui: &mut Ui, query: &str) {
         ui.add_space(10.0);
     }
     let Some((_, l)) = app.lists.last() else { return };
-    pick = listed(ui, l, "search", true, None, app.shorts.show).or(pick);
+    let open = if sift.kind == 3 {
+        playlists(ui, &l.got.playlists)
+    } else {
+        // Shorts that were asked for are more than a row.
+        pick = if sift.kind == 9 { super::shorts::grid(ui, &l.got.shorts, "search-all-shorts") } else { listed(ui, l, "search", true, None, app.shorts.show) }.or(pick);
+        // One row of them, once the videos have been gone through.
+        let some = &l.got.playlists[..l.got.playlists.len().min(columns(ui.available_width()))];
+        if sift.kind == 0 && !some.is_empty() && !l.got.videos.is_empty() {
+            ui.add_space(26.0);
+            super::yours::heading(ui, crate::tr!("playlists"), None);
+            playlists(ui, some)
+        } else {
+            None
+        }
+    };
     foot(app, ui, &page);
-    if let Some(p) = pick {
+    if let Some(p) = open {
+        app.actions.push(Action::Go(p));
+    } else if let Some(p) = pick {
         p.run(app);
     }
 }
 
-/// `shorts`: its Shorts, rather than its other videos.
-pub(super) fn channel(app: &mut App, ui: &mut Ui, key: &str, shorts: bool) {
-    let page = if shorts { Page::ChannelShorts(key.to_owned()) } else { Page::Channel(key.to_owned()) };
-    app.list(&page);
-    let Some((_, l)) = app.lists.last() else { return };
-    // Going over to its Shorts and back, the head stays while they're on their way.
-    let other = if shorts { Page::Channel(key.to_owned()) } else { Page::ChannelShorts(key.to_owned()) };
-    let whose = l.got.channel.clone().or_else(|| app.lists.iter().find(|(p, _)| *p == other)?.1.got.channel.clone());
-    if let Some(c) = whose {
-        channel_head(app, ui, &c);
-        ui.add_space(20.0);
-        if app.shorts.show && (c.shorts || shorts) {
-            let to = ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 10.0;
-                let videos = widgets::pill(ui, crate::tr!("channel-videos"), None, !shorts).clicked();
-                let short = widgets::pill(ui, crate::tr!("shorts"), None, shorts).clicked();
-                videos && shorts || short && !shorts
-            });
-            if to.inner {
-                app.actions.push(Action::Go(other));
+/// What a search can be narrowed to: what it's to be now, if that changed.
+fn sifts(ui: &mut Ui, now: Sift, shorts: bool) -> Option<Sift> {
+    let mut to = now;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 8.0);
+        for (kind, name) in [(0, crate::tr!("topics-all")), (1, crate::tr!("channel-videos")), (9, crate::tr!("shorts")), (2, crate::tr!("sub-channels")), (3, crate::tr!("playlists")), (Sift::LIVE, crate::tr!("video-live"))] {
+            if (kind != 9 || shorts) && widgets::pill(ui, name, None, now.kind == kind).clicked() {
+                // A channel or a playlist has no length.
+                to = if matches!(kind, 2 | 3) { Sift { kind, ..Default::default() } } else { Sift { kind, ..now } };
             }
-            ui.add_space(20.0);
         }
-    }
-    let Some((_, l)) = app.lists.last() else { return };
-    let pick = if shorts { super::shorts::grid(ui, &l.got.shorts, "channel-shorts") } else { grid(ui, &l.got.videos, "channel", false, None) };
-    foot(app, ui, &page);
-    if let Some(p) = pick {
-        p.run(app);
-    }
+        if matches!(now.kind, 2 | 3) {
+            return;
+        }
+        let when = [(0, crate::tr!("sift-any-time")), (2, crate::tr!("sift-today")), (3, crate::tr!("sift-week")), (4, crate::tr!("sift-month")), (5, crate::tr!("sift-year"))];
+        one_of(ui, crate::tr!("sift-when"), &when, &mut to.when);
+        let long = [(0, crate::tr!("sift-any-length")), (4, crate::tr!("sift-short")), (5, crate::tr!("sift-medium")), (2, crate::tr!("sift-long"))];
+        one_of(ui, crate::tr!("sift-length"), &long, &mut to.long);
+        let mut popular = u8::from(to.popular);
+        one_of(ui, crate::tr!("sift-order"), &[(0, crate::tr!("sift-relevant")), (1, crate::tr!("sift-popular"))], &mut popular);
+        to.popular = popular == 1;
+    });
+    (to != now).then_some(to)
+}
+
+fn one_of(ui: &mut Ui, name: &str, all: &[(u8, &str)], now: &mut u8) {
+    let said = all.iter().find(|(v, _)| v == now).map_or(name, |(_, n)| n);
+    let button = super::pages::dropdown_button(ui, said, 128.0, name);
+    widgets::menu_popup(&button).show(|ui| {
+        widgets::menu_body(ui, 190.0);
+        for (v, n) in all {
+            if super::pages::option_row(ui, n, v == now).clicked() {
+                *now = *v;
+                ui.close();
+            }
+        }
+    });
+}
+
+/// Playlists as cards: the page of the one that was clicked.
+pub(super) fn playlists(ui: &mut Ui, all: &[crate::account::Playlist]) -> Option<Page> {
+    let cards: Vec<_> = all.iter().map(|p| super::yours::Card { id: egui::Id::unique(("list", &p.id)), name: &p.name, count: p.count.clone(), picture: p.picture.clone() }).collect();
+    super::yours::playlist_cards(ui, &cards).map(|i| Page::Public { id: all[i].id.clone(), name: all[i].name.clone() })
 }
 
 /// What's at a list's end: more on its way, or why there isn't any. Asks for the next as it
 /// nears.
 pub(super) fn foot(app: &mut App, ui: &mut Ui, page: &Page) {
     let Some((_, l)) = app.lists.last() else { return };
-    let empty = l.got.videos.is_empty() && l.got.shorts.is_empty() && l.got.channels.is_empty() && l.got.shelves.is_empty() && l.got.charts.is_empty();
+    let empty = l.got.videos.is_empty() && l.got.shorts.is_empty() && l.got.channels.is_empty() && l.got.playlists.is_empty() && l.got.shelves.is_empty() && l.got.charts.is_empty();
     ui.add_space(if empty { 72.0 } else { 20.0 });
     if let Some(why) = l.error.clone() {
         ui.vertical_centered(|ui| {
@@ -494,27 +556,6 @@ pub(super) fn channel_row(app: &mut App, ui: &mut Ui, c: &Channel) -> bool {
     widgets::icon_at(ui, pos2(rect.right() - 26.0, rect.center().y), icon::CHEVRON_RIGHT, 18.0, theme::text_dim());
     widgets::focus_ring(ui, &resp, rect, radius);
     resp.clicked()
-}
-
-fn channel_head(app: &mut App, ui: &mut Ui, c: &Channel) {
-    let w = ui.available_width();
-    ui.add_space(14.0);
-    if let Some(banner) = &c.banner {
-        // As wide and flat as YouTube's: about six to one.
-        let (r, _) = ui.allocate_exact_size(vec2(w, (w / 6.2).min(210.0)), Sense::hover());
-        let radius = theme::thumb_radius() * 1.5;
-        ui.painter().rect_filled(r, radius, theme::glass_panel(0.07));
-        widgets::paint_cover(ui, banner, r, radius);
-        ui.add_space(18.0);
-    }
-    let (r, _) = ui.allocate_exact_size(vec2(w, 96.0), Sense::hover());
-    let pic = Rect::from_min_size(r.min, Vec2::splat(96.0));
-    avatar(ui, pic, c.avatar.as_deref());
-    let follow = super::yours::follow_chip(app, ui, pos2(r.right(), r.top() + 26.0), c, w < 460.0);
-    let (x, tw) = (pic.right() + 20.0, w - 116.0);
-    widgets::text_at(ui, pos2(x, r.top() + 4.0), &c.name, theme::bold(28.0), theme::text(), (tw - follow - 16.0).max(40.0));
-    widgets::text_at(ui, pos2(x, r.top() + 44.0), &c.meta, theme::regular(13.5), theme::text_dim(), tw);
-    widgets::text_at(ui, pos2(x, r.top() + 66.0), c.about.lines().next().unwrap_or_default(), theme::regular(13.5), theme::text_dim(), tw);
 }
 
 #[cfg(test)]

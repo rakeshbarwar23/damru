@@ -253,14 +253,19 @@ impl App {
             for v in self.shorts.list.iter().skip(self.shorts.at + 1).take(AFTER) {
                 if !self.shorts.asked.contains(&v.id) {
                     self.shorts.asked.push(v.id.clone());
-                    self.backend.request(Req::Ahead { id: v.id.clone() });
+                    self.backend.request(Req::Ahead { id: v.id.clone(), sizes: false });
                 }
             }
         }
     }
 
     /// A stream got ready: the next one's goes into a player, which loads its start.
-    pub(super) fn on_ahead(&mut self, id: &str, found: Option<Box<crate::yt::Stream>>) {
+    pub(super) fn on_ahead(&mut self, id: &str, found: Option<Box<crate::yt::Stream>>, list: Option<String>) {
+        if let Some(list) = list {
+            // A video that was pointed at, or the next one.
+            self.at_hand = found.map(|s| (*s, list));
+            return;
+        }
         let s = &mut self.shorts;
         let Some(stream) = found.filter(|_| s.on) else {
             // One that can't be had stays asked for: this is come by at every frame, and would ask
@@ -280,6 +285,15 @@ impl App {
 
     /// Has the next Short loaded beside this one, and lets go of those no longer near.
     pub(super) fn load_next(&mut self, frame: &eframe::Frame) {
+        // The video pointed at, once what plays has all it needs.
+        if !self.shorts.on
+            && crate::player::Player::has_room()
+            && !self.buffering()
+            && let Some((stream, list)) = self.at_hand.take()
+            && self.current_id() != Some(stream.video.id.as_str())
+        {
+            self.player.get_ready(frame, &stream, Some(&list), &[&stream.video.id]);
+        }
         // This one first.
         let shows = self.player.picture().is_some() || !cfg!(target_os = "macos");
         if !self.shorts.on || self.shorts.due.is_some() || !shows || !crate::player::Player::has_room() {
@@ -288,7 +302,7 @@ impl App {
         let Some(next) = self.shorts.after().map(|v| v.id.clone()).filter(|id| !self.player.is_aside(id)) else { return };
         let Some(stream) = self.shorts.stream(&next) else { return };
         let before = self.shorts.at.checked_sub(1).map(|i| self.shorts.list[i].id.clone()).unwrap_or_default();
-        self.player.get_ready(frame, &stream, &[&next, &before]);
+        self.player.get_ready(frame, &stream, None, &[&next, &before]);
     }
 
     /// What Shorts are called, wherever they're listed.

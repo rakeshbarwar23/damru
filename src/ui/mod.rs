@@ -7,6 +7,7 @@ mod account;
 mod actions;
 mod arrive;
 mod bar;
+mod channel;
 mod colorpick;
 mod comments;
 mod controls;
@@ -31,6 +32,7 @@ mod seek_wheel;
 mod settings_file;
 mod shell;
 mod shorts;
+mod suggest;
 mod titlebar;
 mod vector;
 mod videos;
@@ -75,11 +77,17 @@ pub enum Page {
     /// One of them, by its number.
     Playlist(u64),
     /// What a search found.
-    Search(String),
+    Search(String, crate::browse::Sift),
     /// A channel, by its id or "@handle".
     Channel(String),
     /// Its Shorts.
     ChannelShorts(String),
+    /// What it has streamed, its playlists, and what's in it for some words.
+    ChannelLive(String),
+    ChannelPlaylists(String),
+    ChannelSearch(String, String),
+    /// Anyone's playlist, by its id.
+    Public { id: String, name: String },
     /// Shorts one after another, as YouTube picks them.
     Shorts,
     /// Home narrowed to a topic, by its name and what asks for it.
@@ -96,6 +104,22 @@ pub enum Page {
     /// A sheet over the page, which stays where it is.
     Settings,
 }
+
+/// Somewhere to go back to: a page, or the video open over it.
+#[derive(Clone)]
+struct Spot {
+    page: Page,
+    video: Option<Video>,
+}
+
+impl Spot {
+    fn same(&self, other: &Self) -> bool {
+        self.page == other.page && self.video.as_ref().map(|v| &v.id) == other.video.as_ref().map(|v| &v.id)
+    }
+}
+
+/// How many are kept.
+const SPOTS: usize = 60;
 
 /// Where the accent colour comes from (Settings › Appearance › Accent colour).
 #[derive(Clone, Copy, PartialEq)]
@@ -248,6 +272,13 @@ pub struct App {
     /// Videos pointed at are got ready to play; the one pointed at, since when, and the last
     /// that was.
     get_ready: bool,
+    /// When the video was asked for, until it plays; and the lines it last played in.
+    timed: Option<std::time::Instant>,
+    lines_seen: u32,
+    /// The stream of the video pointed at and the sizes it comes in, for a player to load.
+    at_hand: Option<(crate::yt::Stream, String)>,
+    /// What the search box offers.
+    suggest: suggest::Suggest,
     pointed: Option<(String, f64)>,
     warmed: Option<String>,
     /// The video plays on in the corner of the pages; put away for this one.
@@ -266,8 +297,8 @@ pub struct App {
 
     // navigation
     page: Page,
-    back: Vec<Page>,
-    forward: Vec<Page>,
+    back: Vec<Spot>,
+    forward: Vec<Spot>,
     page_changed: f64,
     /// Room the page leaves at its top and bottom for glass it scrolls under.
     page_insets: [f32; 2],
@@ -517,6 +548,10 @@ impl App {
             shorts: shorts::Shorts::new(on_unless_off("shorts"), on("shorts_auto")),
             gestures: Default::default(),
             get_ready: on_unless_off("get_ready"),
+            timed: None,
+            lines_seen: 0,
+            at_hand: None,
+            suggest: suggest::Suggest::load(get("searches")),
             pointed: None,
             warmed: None,
             corner: on_unless_off("corner"),
@@ -678,13 +713,57 @@ impl App {
                 self.actions.push(Action::OpenLink(link));
             }
             None => {
-                let page = Page::Search(text.to_owned());
+                let page = Page::Search(text.to_owned(), Default::default());
                 self.actions.push(Action::Go(page));
             }
         }
     }
 
+    /// Where the window is now.
+    fn spot(&self) -> Spot {
+        Spot { page: self.page.clone(), video: self.video.clone().filter(|_| self.watching) }
+    }
+
+    /// Leaves `from` by a click: Back comes to it again, and there's nothing ahead any more.
+    fn leave(&mut self, from: Spot) {
+        if !self.back.last().is_some_and(|b| b.same(&from)) {
+            self.back.push(from);
+            if self.back.len() > SPOTS {
+                self.back.remove(0);
+            }
+        }
+        self.forward.clear();
+    }
+
+    /// Goes to one left before. What played there plays again, unless it still does.
+    fn come_to(&mut self, to: Spot) {
+        if to.page != self.page {
+            self.page = to.page;
+            self.page_changed = -1.0;
+            self.page_shown();
+        }
+        match to.video {
+            Some(v) if self.current_id() == Some(v.id.as_str()) => self.watching = true,
+            Some(v) => self.play_here(v, None),
+            None => self.watching = false,
+        }
+    }
+
+    /// The search box says what the page is about.
+    fn page_shown(&mut self) {
+        match &self.page {
+            Page::Search(q, _) => self.search_text.clone_from(q),
+            _ => self.search_text.clear(),
+        }
+    }
+
+    fn can_go_back(&self) -> bool {
+        let here = self.spot();
+        self.fullscreen || self.watching || self.settings_open || self.back.iter().any(|b| !b.same(&here))
+    }
+
     fn go(&mut self, page: Page) {
+        let from = self.spot();
         self.watching = false;
         self.drawer.close();
         // Settings opens over the page, which stays where it is.
@@ -695,11 +774,17 @@ impl App {
         }
         self.settings_open = false;
         self.to_top = true;
-        if page != self.page {
-            let prev = std::mem::replace(&mut self.page, page);
-            self.back.push(prev);
-            self.forward.clear();
+        if let Page::Search(q, _) = &page {
+            self.suggest.searched(q);
+        }
+        if page == self.page && from.video.is_some() {
+            // The page the video is over: Back brings the video up again.
+            self.leave(from);
+        } else if page != self.page {
+            self.leave(from);
+            self.page = page;
             self.page_changed = -1.0;
+            self.page_shown();
         }
     }
 
@@ -707,20 +792,32 @@ impl App {
     fn nav_back(&mut self, ctx: &egui::Context) {
         if self.fullscreen {
             self.set_fullscreen(ctx, false);
-        } else if self.watching {
-            self.watching = false;
         } else if self.settings_open {
             self.settings_open = false;
-        } else if let Some(p) = self.back.pop() {
-            self.forward.push(std::mem::replace(&mut self.page, p));
-            self.page_changed = -1.0;
+        } else {
+            let here = self.spot();
+            while self.back.last().is_some_and(|b| b.same(&here)) {
+                self.back.pop();
+            }
+            // A video brought up from the corner goes back to the page it's over.
+            let over = Spot { page: here.page.clone(), video: None };
+            let to = if self.watching && self.back.last().is_none_or(|b| b.page != here.page) { Some(over) } else { self.back.pop() };
+            if let Some(to) = to {
+                self.forward.push(here);
+                self.come_to(to);
+            }
         }
     }
 
     fn nav_forward(&mut self) {
-        if let Some(p) = self.forward.pop() {
-            self.back.push(std::mem::replace(&mut self.page, p));
-            self.page_changed = -1.0;
+        let here = self.spot();
+        while self.forward.last().is_some_and(|f| f.same(&here)) {
+            self.forward.pop();
+        }
+        if let Some(to) = self.forward.pop() {
+            self.settings_open = false;
+            self.back.push(here);
+            self.come_to(to);
         }
     }
 
@@ -1476,7 +1573,7 @@ impl App {
         }
         if let Some(id) = id.filter(|id| self.warmed.as_ref() != Some(id) && self.current_id() != Some(id)) {
             self.warmed = Some(id.clone());
-            self.backend.request(crate::backend::Req::Warm { id });
+            self.backend.request(crate::backend::Req::Ahead { id, sizes: true });
         }
     }
 
@@ -1545,6 +1642,7 @@ impl App {
         ] {
             storage.set_string(key, if on { "1" } else { "0" }.to_owned());
         }
+        storage.set_string("searches", self.suggest.saved());
         storage.set_string("quality", self.quality.to_string());
         storage.set_string("caption_size", self.caption_size.to_string());
         storage.set_string("account", self.account.who.as_ref().and_then(|w| serde_json::to_string(w).ok()).unwrap_or_default());
@@ -2038,3 +2136,15 @@ mod focus_mini_tests {
     }
 }
 
+#[cfg(test)]
+mod spot_tests {
+    use super::*;
+
+    #[test]
+    fn a_page_and_the_video_over_it_are_two_places() {
+        let video = |id: &str| Some(Video { id: id.into(), ..Default::default() });
+        let at = |video| Spot { page: Page::Home, video };
+        assert!(at(None).same(&at(None)) && at(video("a")).same(&at(video("a"))));
+        assert!(!at(None).same(&at(video("a"))) && !at(video("a")).same(&at(video("b"))));
+    }
+}
